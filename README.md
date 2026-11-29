@@ -55,7 +55,7 @@ powershell -ExecutionPolicy Bypass -File scripts\publish.ps1
 推送标签后，`.github/workflows/release.yml` 也会在 GitHub Actions（windows-latest + LLVM + Python）上重新构建并发布：
 
 ```text
-https://github.com/<账号>/breeze-os/releases/tag/v1.0
+https://github.com/<账号>/breeze-os/releases/tag/v3.0
 ```
 
 ## 0. Windows XP（Luna）风格桌面
@@ -74,6 +74,10 @@ https://github.com/<账号>/breeze-os/releases/tag/v1.0
 ![记事本](docs/notepad.png)
 
 ![画图](docs/paint.png)
+
+桌面徽标使用项目自有的**空心云朵标识**（`assets/cloud.bmp`，由
+`下载/生成黑色空心云头像 (1).png` 裁切生成），开始按钮与开始菜单头像均显示该标识，
+不使用任何第三方操作系统的图标。
 
 窗口系统由 `kernel/desktop.cpp` 实现（合成器 + 窗口管理 + 任务栏 + 开始菜单），
 `kernel/apps.cpp` 实现各应用的内容绘制与输入处理，`kernel/draw.cpp` 提供离屏
