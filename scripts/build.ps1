@@ -173,7 +173,8 @@ $programDir = Join-Path $BuildDir 'programs'
 New-Item -ItemType Directory -Force -Path $programDir | Out-Null
 $programSources = @(
     @{ Name = 'hello'; Source = 'hello.c' },
-    @{ Name = 'demo'; Source = 'demo.c' }
+    @{ Name = 'demo'; Source = 'demo.c' },
+    @{ Name = 'fileio'; Source = 'fileio.c' }
 )
 foreach ($program in $programSources) {
     $source = Join-Path $Root ('tools\programs\' + $program.Source)
@@ -195,6 +196,35 @@ foreach ($program in $programSources) {
     }
     $objects.Add($object)
 }
+
+
+# Build the Windows PE32 sample program (kernel32 import table).
+$peDir = Join-Path $BuildDir 'pe'
+New-Item -ItemType Directory -Force -Path $peDir | Out-Null
+Write-Host '    prog winhello.exe'
+Invoke-Tool $toolchain.Cc @(
+    '--target=i686-pc-windows-msvc', '-ffreestanding', '-fno-stack-protector', '-c',
+    (Join-Path $Root 'tools\programs\winhello.c'),
+    '-o', (Join-Path $peDir 'winhello.obj')
+)
+$llvmBin = Split-Path -Parent $toolchain.Cc
+$dlltool = Join-Path $llvmBin 'llvm-dlltool.exe'
+$lldlink = Join-Path $llvmBin 'lld-link.exe'
+Invoke-Tool $dlltool @('-m', 'i386', '-d', (Join-Path $Root 'tools\programs\kernel32.def'),
+    '-l', (Join-Path $peDir 'kernel32.lib'))
+Invoke-Tool $lldlink @('/entry:_start', '/subsystem:console', '/nodefaultlib',
+    '/base:0x2000000', ('/out:' + (Join-Path $peDir 'winhello.exe')),
+    (Join-Path $peDir 'winhello.obj'), (Join-Path $peDir 'kernel32.lib'))
+$peObject = Join-Path $peDir 'winhello_exe.o'
+Push-Location $peDir
+try {
+    Invoke-Tool $toolchain.Objcopy @('-I', 'binary', '-O', 'elf32-i386', '-B', 'i386',
+        'winhello.exe', 'winhello_exe.o')
+}
+finally {
+    Pop-Location
+}
+$objects.Add($peObject)
 
 Write-Step 'embedding assets'
 $logoAsset = Join-Path $Root 'assets\breeze.bmp'

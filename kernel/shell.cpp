@@ -5,6 +5,8 @@
 #include "cpu.h"
 #include "desktop.h"
 #include "elf.h"
+#include "pe.h"
+#include "syscall.h"
 #include "fb.h"
 #include "heap.h"
 #include "io.h"
@@ -25,7 +27,7 @@ namespace {
 
 constexpr usize kLineLength = 128;
 constexpr u32 kHistorySize = 16;
-constexpr const char* kVersion = "5.0";
+constexpr const char* kVersion = "6.0";
 
 struct Command {
     const char* name;
@@ -43,6 +45,10 @@ extern const u8 _binary_hello_elf_start[];
 extern const u8 _binary_hello_elf_end[];
 extern const u8 _binary_demo_elf_start[];
 extern const u8 _binary_demo_elf_end[];
+extern const u8 _binary_fileio_elf_start[];
+extern const u8 _binary_fileio_elf_end[];
+extern const u8 _binary_winhello_exe_start[];
+extern const u8 _binary_winhello_exe_end[];
 }
 
 void cmd_theme(char* args) {
@@ -65,6 +71,8 @@ void cmd_progs(char*) {
     console::printf("bundled ELF32 programs:\n");
     console::printf("  hello  writes a greeting through int 0x80\n");
     console::printf("  demo   prints an ASCII banner and timer ticks\n");
+    console::printf("  fileio writes and reads a RAMFS file through syscalls\n");
+    console::printf("  winhello runs a PE32 image built for Windows (kernel32 shim)\n");
 }
 
 void cmd_run(char* args) {
@@ -86,16 +94,35 @@ void cmd_run(char* args) {
         data = _binary_demo_elf_start;
         size = static_cast<u32>(_binary_demo_elf_end - _binary_demo_elf_start);
         name = "demo";
+    } else if (str::equals(args, "fileio")) {
+        data = _binary_fileio_elf_start;
+        size = static_cast<u32>(_binary_fileio_elf_end - _binary_fileio_elf_start);
+        name = "fileio";
+    } else if (str::equals(args, "winhello")) {
+        data = _binary_winhello_exe_start;
+        size = static_cast<u32>(_binary_winhello_exe_end - _binary_winhello_exe_start);
+        name = "winhello";
     } else {
         console::printf("unknown program: %s (try 'progs')\n", args);
         return;
     }
-    console::printf("[compat] loading %s.elf (%u bytes)\n", name, size);
-    if (!elf::run(data, size)) {
-        console::printf("[compat] load failed: not a supported ELF32 executable\n");
+    const bool is_pe = size >= 2 && data[0] == 'M' && data[1] == 'Z';
+    console::printf("[compat] loading %s (%u bytes, %s)\n", name, size,
+                    is_pe ? "PE32" : "ELF32");
+    bool ok = false;
+    u32 exit_code = 0;
+    if (is_pe) {
+        ok = pe::run(data, size);
+        exit_code = syscall::last_exit();
+    } else {
+        ok = elf::run(data, size);
+        exit_code = elf::last_exit_code();
+    }
+    if (!ok) {
+        console::printf("[compat] load failed: unsupported executable format\n");
         return;
     }
-    console::printf("[compat] %s exited with code %u\n", name, elf::last_exit_code());
+    console::printf("[compat] %s exited with code %u\n", name, exit_code);
 }
 
 void cmd_mode(char* args);
@@ -129,7 +156,7 @@ const Command kCommands[] = {
     {"banner", "print the boot logo", cmd_banner},
     {"logo", "draw the bitmap splash on screen", cmd_logo},
     {"mode", "framebuffer and pointer status", cmd_mode},
-    {"run", "run a compatible ELF32 program (hello, demo)", cmd_run},
+    {"run", "run a compatible ELF32 program (hello, demo, fileio)", cmd_run},
     {"theme", "switch desktop theme (win7, win10, win11)", cmd_theme},
     {"progs", "list bundled compatible programs", cmd_progs},
     {"ui", "enter the Breeze 95 desktop", cmd_ui},

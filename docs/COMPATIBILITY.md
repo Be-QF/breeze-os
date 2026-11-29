@@ -6,24 +6,26 @@
 > Chrome/Edge 需要实现数万级 API 与驱动，远超玩具操作系统的工程量级。
 > 因此 Breeze 采用「分层兼容」策略，并把浏览器作为**原生应用**提供。
 
-## 已实现（v3.5 / v4.0）
+## 已实现（v6.0）
 
 | 能力 | 状态 |
 | --- | --- |
 | ELF32 静态可执行文件加载（链接地址 32 MiB） | ✅ |
-| `int 0x80` 系统调用 ABI：write / exit / clear / ticks | ✅ |
-| 示例程序 `hello.elf`、`demo.elf`，`run` / `progs` 命令 | ✅ |
-| 构建脚本自动交叉编译程序并嵌入 ISO | ✅ |
+| PE32（Windows .exe）加载器：DOS/PE 头、节映射、导入表解析 | ✅ |
+| kernel32 兼容子集：ExitProcess / GetStdHandle / WriteFile / WriteConsoleA / GetTickCount / Sleep / GetCommandLineA | ✅ |
+| `int 0x80` 系统调用：write / exit / clear / ticks / open / read / write / close / sleep / time / sysinfo | ✅ |
+| RAMFS 文件 I/O（open/read/write/close） | ✅ |
+| 示例程序 `hello.elf`、`demo.elf`、`fileio.elf`、`winhello.exe`，`run` / `progs` 命令 | ✅ |
+| 构建脚本自动交叉编译 ELF 与 PE32 程序并嵌入 ISO | ✅ |
 | 原生 Breeze 浏览器（本地 Markup + BMP 图片 + 地址栏键盘输入） | ✅ |
 
-## 下一阶段（v4.x）
+## 下一阶段（v6.x）
 
-1. **PE32 加载器**：解析 DOS/PE 头与节表，支持 Windows 控制台程序的基本装载。
-2. **kernel32 兼容层（子集）**：`ExitProcess`、`GetStdHandle`、`WriteFile`、
-   `WriteConsoleA`、`Sleep`、`GetTickCount`、`GetCommandLineA` 等几十个常用导入函数，
-   让 MinGW / MSVC 编译的简单控制台程序可以直接运行。
-3. **进程隔离**：从当前 ring0 执行升级到 ring3 + TSS + 每进程地址空间。
-4. **图形兼容层**：`user32`/`gdi32` 的窗口与绘制子集，让简单 Win32 GUI 程序运行。
+1. **扩大 kernel32 子集**：文件 API（CreateFileA/ReadFile/WriteFile/CloseHandle）、
+   内存 API（VirtualAlloc/HeapAlloc）、控制台 API（SetConsoleTitleA/GetVersion）。
+2. **进程隔离**：从当前 ring0 执行升级到 ring3 + TSS + 每进程地址空间。
+3. **图形兼容层**：`user32`/`gdi32` 的窗口与绘制子集，让简单 Win32 GUI 程序运行。
+4. **程序管理器**：桌面「程序」应用浏览 ISO 内置程序并运行。
 
 ## 关于 Chrome / Edge
 

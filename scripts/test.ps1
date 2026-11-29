@@ -193,6 +193,15 @@ try {
     Wait-For $serial $serialText '[hello] Hello from an ELF program' 8 | Out-Null
     Wait-For $serial $serialText 'exited with code 0' 8 | Out-Null
 
+    Send-Command $monitor 'run fileio'
+    Wait-For $serial $serialText '[fileio] reading it back' 8 | Out-Null
+    Wait-For $serial $serialText 'exited with code 0' 8 | Out-Null
+
+    Send-Command $monitor 'run winhello'
+    Wait-For $serial $serialText '[pe] import dll kernel32.dll' 8 | Out-Null
+    Wait-For $serial $serialText '[win32] Hello from a PE32 program' 8 | Out-Null
+    Wait-For $serial $serialText 'exited with code 0' 8 | Out-Null
+
     Send-Command $monitor 'poweroff'
     Wait-For $serial $serialText 'Powering off' 6 | Out-Null
 
@@ -213,7 +222,7 @@ try {
     $checks = [ordered]@{
         'stage1 serial banner'  = 'Breeze: booting from CD'
         'stage1 kernel jump'    = 'Breeze: kernel loaded, entering protected mode'
-        'kernel banner'         = 'Breeze OS 5.0'
+        'kernel banner'         = 'Breeze OS 6.0'
         'gdt initialized'       = '[ ok ] GDT'
         'idt/pic initialized'   = '[ ok ] IDT + PIC'
         'pit initialized'       = '[ ok ] PIT'
@@ -245,6 +254,9 @@ try {
         'browser rendered image' = '[browser] image cloud'
         'compat program list'    = 'bundled ELF32 programs'
         'compat program ran'     = '[hello] Hello from an ELF program'
+        'compat file io'          = '[fileio] reading it back'
+        'PE32 import table'       = '[pe] import dll kernel32.dll'
+        'PE32 program ran'        = '[win32] Hello from a PE32 program'
         'poweroff message'      = 'Powering off...'
     }
 

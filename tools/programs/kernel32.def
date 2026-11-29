@@ -1,0 +1,9 @@
+LIBRARY kernel32.dll
+EXPORTS
+    ExitProcess
+    GetStdHandle
+    WriteFile
+    WriteConsoleA
+    GetTickCount
+    Sleep
+    GetCommandLineA

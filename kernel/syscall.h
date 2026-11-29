@@ -16,5 +16,7 @@ namespace syscall {
 void dispatch(void* registers);
 void set_jump_buffer(u32* buffer);
 u32 exit_code();
+void exit_with(u32 code);
+u32 last_exit();
 
 }  // namespace syscall
