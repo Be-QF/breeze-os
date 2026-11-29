@@ -1,0 +1,23 @@
+{
+  "terminal.integrated.defaultProfile.windows": "PowerShell",
+  "files.associations": {
+    "*.S": "asm",
+    "*.asm": "asm",
+    "*.ld": "ld",
+    "*.mkiso.py": "python"
+  },
+  "files.trimTrailingWhitespace": true,
+  "files.insertFinalNewline": true,
+  "editor.rulers": [
+    100
+  ],
+  "search.exclude": {
+    "**/build": true,
+    "**/dist": true,
+    "**/tools": true
+  },
+  "files.watcherExclude": {
+    "**/tools/**": true,
+    "**/build/**": true
+  }
+}

@@ -1,0 +1,241 @@
+#Requires -Version 5.1
+<#
+    Automated smoke test for Breeze OS.
+
+    Boots dist/breeze.iso headless, captures the serial log, waits for the
+    shell prompt, drives the shell through the QEMU monitor (sendkey) and
+    checks the results - including a real ACPI power-off at the end.
+
+        powershell -ExecutionPolicy Bypass -File scripts/test.ps1
+        powershell ... -SkipBuild      # reuse the existing ISO
+#>
+[CmdletBinding()]
+param(
+    [switch]$SkipBuild,
+    [int]$TimeoutSeconds = 45,
+    [int]$SerialPort = 45651,
+    [int]$MonitorPort = 45652
+)
+
+$ErrorActionPreference = 'Stop'
+$Root = Split-Path -Parent $PSScriptRoot
+$IsoPath = Join-Path $Root 'dist\breeze.iso'
+
+function Find-Qemu {
+    if ($env:BREEZE_QEMU) { return $env:BREEZE_QEMU }
+    $cmd = Get-Command qemu-system-i386 -ErrorAction SilentlyContinue
+    if ($cmd) { return $cmd.Source }
+    foreach ($path in @(
+        'C:\Program Files\qemu\qemu-system-i386.exe',
+        'C:\Program Files (x86)\qemu\qemu-system-i386.exe'
+    )) {
+        if (Test-Path $path) { return $path }
+    }
+    throw 'qemu-system-i386 not found. Install QEMU or set BREEZE_QEMU.'
+}
+
+function Connect-Tcp([int]$Port, [int]$TimeoutMs = 8000) {
+    $deadline = [DateTime]::UtcNow.AddMilliseconds($TimeoutMs)
+    while ([DateTime]::UtcNow -lt $deadline) {
+        $client = New-Object System.Net.Sockets.TcpClient
+        try {
+            $client.Connect('127.0.0.1', $Port)
+            return $client
+        }
+        catch {
+            $client.Dispose()
+            Start-Sleep -Milliseconds 100
+        }
+    }
+    throw "cannot connect to 127.0.0.1:$Port"
+}
+
+function Read-Available([System.Net.Sockets.TcpClient]$Client, $Builder) {
+    if (-not $Client) { return }
+    try {
+        $stream = $Client.GetStream()
+        while ($stream.DataAvailable) {
+            $buffer = New-Object byte[] 8192
+            $count = $stream.Read($buffer, 0, $buffer.Length)
+            if ($count -le 0) { break }
+            [void]$Builder.Append([System.Text.Encoding]::ASCII.GetString($buffer, 0, $count))
+        }
+    }
+    catch {
+        # the socket is closed once QEMU powers off
+    }
+}
+
+function Send-Monitor([System.Net.Sockets.TcpClient]$Client, [string]$Command) {
+    $bytes = [System.Text.Encoding]::ASCII.GetBytes("$Command`n")
+    $stream = $Client.GetStream()
+    $stream.Write($bytes, 0, $bytes.Length)
+    $stream.Flush()
+}
+
+function Send-Command([System.Net.Sockets.TcpClient]$Client, [string]$Text) {
+    foreach ($character in $Text.ToCharArray()) {
+        $name = if ($character -eq ' ') { 'spc' } else { [string]$character }
+        Send-Monitor $Client "sendkey $name"
+        Start-Sleep -Milliseconds 95
+    }
+    Send-Monitor $Client 'sendkey ret'
+}
+
+function Wait-For([System.Net.Sockets.TcpClient]$SerialClient, $Builder, [string]$Needle,
+                  [int]$Seconds = 8) {
+    $deadline = [DateTime]::UtcNow.AddSeconds($Seconds)
+    while ([DateTime]::UtcNow -lt $deadline) {
+        Read-Available $SerialClient $Builder
+        if ($Builder.ToString().Contains($Needle)) { return $true }
+        Start-Sleep -Milliseconds 80
+    }
+    return $false
+}
+
+if (-not $SkipBuild) {
+    & (Join-Path $PSScriptRoot 'build.ps1')
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
+if (-not (Test-Path $IsoPath)) {
+    throw "ISO not found: $IsoPath (run scripts/build.ps1 first)"
+}
+
+& (Join-Path $PSScriptRoot 'stop-qemu.ps1') -Quiet
+
+$qemu = Find-Qemu
+$arguments = @(
+    '-m', '128',
+    '-cdrom', $IsoPath,
+    '-boot', 'd',
+    '-display', 'none',
+    '-no-reboot',
+    '-rtc', 'base=utc',
+    '-serial', "tcp:127.0.0.1:$SerialPort,server",
+    '-monitor', "tcp:127.0.0.1:$MonitorPort,server"
+)
+
+Write-Host "starting QEMU (serial :$SerialPort, monitor :$MonitorPort)" -ForegroundColor Cyan
+$process = Start-Process -FilePath $qemu -ArgumentList $arguments -PassThru -WindowStyle Hidden
+
+$serialText = New-Object System.Text.StringBuilder
+$monitor = $null
+$serial = $null
+$failures = New-Object System.Collections.Generic.List[string]
+
+try {
+    $monitor = Connect-Tcp $MonitorPort
+    $serial = Connect-Tcp $SerialPort
+    Start-Sleep -Milliseconds 300
+
+    if (-not (Wait-For $serial $serialText 'breeze>' $TimeoutSeconds)) {
+        throw 'the shell prompt never appeared'
+    }
+    Start-Sleep -Milliseconds 300
+
+    Send-Command $monitor 'help'
+    Wait-For $serial $serialText 'Available commands:' 6 | Out-Null
+
+    Send-Command $monitor 'write note hello breeze'
+    Wait-For $serial $serialText 'byte(s) written' 6 | Out-Null
+
+    Send-Command $monitor 'cat note'
+    Wait-For $serial $serialText 'hello breeze' 6 | Out-Null
+
+    Send-Command $monitor 'ls'
+    Wait-For $serial $serialText 'file(s),' 6 | Out-Null
+
+    Send-Command $monitor 'sysinfo'
+    Wait-For $serial $serialText 'paging : on' 6 | Out-Null
+
+    Send-Command $monitor 'mode'
+    Wait-For $serial $serialText 'framebuffer' 6 | Out-Null
+
+    Send-Command $monitor 'poweroff'
+    Wait-For $serial $serialText 'Powering off' 6 | Out-Null
+
+    $shutdownDeadline = [DateTime]::UtcNow.AddSeconds(12)
+    while ([DateTime]::UtcNow -lt $shutdownDeadline -and -not $process.HasExited) {
+        Read-Available $serial $serialText
+        Start-Sleep -Milliseconds 150
+    }
+    # Drain whatever QEMU wrote before it closed the sockets.
+    $drainDeadline = [DateTime]::UtcNow.AddSeconds(2)
+    while ([DateTime]::UtcNow -lt $drainDeadline) {
+        Read-Available $serial $serialText
+        Start-Sleep -Milliseconds 60
+    }
+
+    $log = $serialText.ToString()
+
+    $checks = [ordered]@{
+        'stage1 serial banner'  = 'Breeze: booting from CD'
+        'stage1 kernel jump'    = 'Breeze: kernel loaded, entering protected mode'
+        'kernel banner'         = 'Breeze OS 1.0'
+        'gdt initialized'       = '[ ok ] GDT'
+        'idt/pic initialized'   = '[ ok ] IDT + PIC'
+        'pit initialized'       = '[ ok ] PIT'
+        'keyboard initialized'  = '[ ok ] PS/2 keyboard'
+        'video framebuffer'     = '[ ok ] video:'
+        'mouse initialized'     = '[ ok ] PS/2 mouse:'
+        'e820 memory map'       = '[ ok ] memory:'
+        'paging enabled'        = '[ ok ] paging:'
+        'heap ready'            = '[ ok ] heap:'
+        'ramfs ready'           = '[ ok ] ramfs:'
+        'acpi parsed'           = '[ ok ] acpi:'
+        'cpu detection'         = 'CPU vendor'
+        'shell prompt'          = 'breeze>'
+        'help command'          = 'Available commands:'
+        'write command'         = 'note: 12 byte(s) written'
+        'cat command'           = 'hello breeze'
+        'ramfs listing'         = 'note'
+        'sysinfo command'       = 'paging : on'
+        'mode command'          = 'framebuffer'
+        'poweroff message'      = 'Powering off...'
+    }
+
+    Write-Host ''
+    Write-Host '----- serial log -----' -ForegroundColor DarkGray
+    Write-Host $log
+    Write-Host '----------------------' -ForegroundColor DarkGray
+
+    foreach ($entry in $checks.GetEnumerator()) {
+        if ($log.Contains($entry.Value)) {
+            Write-Host ("  PASS  {0}" -f $entry.Key) -ForegroundColor Green
+        } else {
+            Write-Host ("  FAIL  {0}  (missing: {1})" -f $entry.Key, $entry.Value) -ForegroundColor Red
+            $failures.Add($entry.Key)
+        }
+    }
+
+    if ($process.HasExited) {
+        Write-Host '  PASS  acpi poweroff (QEMU exited)' -ForegroundColor Green
+    } else {
+        Write-Host '  FAIL  acpi poweroff (QEMU still running)' -ForegroundColor Red
+        $failures.Add('acpi poweroff')
+    }
+}
+finally {
+    if ($monitor) {
+        try {
+            Send-Monitor $monitor 'quit'
+            Start-Sleep -Milliseconds 300
+        }
+        catch {
+        }
+        $monitor.Dispose()
+    }
+    if ($serial) { $serial.Dispose() }
+    if (-not $process.HasExited) {
+        Start-Sleep -Milliseconds 400
+        if (-not $process.HasExited) { $process.Kill() }
+    }
+}
+
+Write-Host ''
+if ($failures.Count -eq 0) {
+    Write-Host 'Breeze smoke test: PASS' -ForegroundColor Green
+    exit 0
+}
+Write-Host ("Breeze smoke test: FAIL ({0} check(s))" -f $failures.Count) -ForegroundColor Red
+exit 1

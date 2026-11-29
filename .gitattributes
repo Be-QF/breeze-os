@@ -1,0 +1,19 @@
+* text=auto
+
+*.bmp binary
+*.png binary
+*.iso binary
+*.o binary
+*.elf binary
+*.zip binary
+*.fd binary
+
+*.S text eol=lf
+*.s text eol=lf
+*.py text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.json text eol=lf
+*.ps1 text eol=crlf
+*.cmd text eol=crlf
+*.ld text eol=lf

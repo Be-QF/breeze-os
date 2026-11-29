@@ -1,0 +1,14 @@
+Breeze OS 1.0 - VMware 使用说明
+=================================
+
+1. 解压本文件夹到任意目录（建议路径不含空格与特殊字符）。
+2. 双击 Breeze-OS.vmx，VMware Workstation/Player 会打开虚拟机并自动从 CD 启动；
+   也可以在 VMware 中选择“打开虚拟机”并指向该 vmx 文件。
+3. 虚拟机固件必须是 BIOS（vmx 中已写死 firmware = "bios"）。
+   Breeze 的引导扇区是 El Torito BIOS 引导，不支持 UEFI 原生启动。
+4. 进入 Breeze 后按 Ctrl+G 捕获键盘，按 Ctrl+Alt 释放键盘。
+   输入 help 查看命令；poweroff 关机；reboot 重启。
+5. 串口日志写入 vmware-serial.log，可用于排查启动问题。
+6. 也可以不用 vmx：新建虚拟机 -> 固件选 BIOS -> CD/DVD 挂载 breeze.iso -> 从 CD 启动。
+
+源码与完整文档见项目根目录的 README.md。

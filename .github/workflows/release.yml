@@ -1,0 +1,51 @@
+name: release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install LLVM
+        shell: powershell
+        run: choco install llvm --no-progress -y
+
+      - name: Build ISO and release artifacts
+        shell: powershell
+        run: ./scripts/release.ps1 -Version 1.0
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: breeze-os-1.0
+          path: |
+            release/Breeze-OS-1.0.iso
+            release/Breeze-OS-1.0-vmware.zip
+            release/SHA256SUMS.txt
+            release/RELEASE-NOTES.md
+
+      - name: Publish GitHub release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          body_path: release/RELEASE-NOTES.md
+          files: |
+            release/Breeze-OS-1.0.iso
+            release/Breeze-OS-1.0-vmware.zip
+            release/SHA256SUMS.txt
+            release/RELEASE-NOTES.md

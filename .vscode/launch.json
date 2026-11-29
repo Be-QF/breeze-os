@@ -1,0 +1,18 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Breeze OS (QEMU + lldb)",
+      "type": "lldb",
+      "request": "custom",
+      "targetCreateCommands": [
+        "target create ${workspaceFolder}/build/breeze.elf"
+      ],
+      "processCreateCommands": [
+        "gdb-remote 127.0.0.1:1234"
+      ],
+      "preLaunchTask": "breeze: start QEMU with gdb stub",
+      "postDebugTask": "breeze: stop QEMU"
+    }
+  ]
+}
