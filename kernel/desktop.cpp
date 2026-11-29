@@ -14,7 +14,20 @@
 
 namespace desktop {
 
+extern "C" {
+extern const u8 _binary_cloud_bmp_start[];
+extern const u8 _binary_cloud_bmp_end[];
+}
+
 namespace {
+
+constexpr u32 kCloudKey = 0xFF00FF;
+
+void draw_cloud(i32 x, i32 y, i32 width, i32 height) {
+    const u32 size = static_cast<u32>(_binary_cloud_bmp_end - _binary_cloud_bmp_start);
+    fb::draw_bmp_keyed_sized(fb::back_buffer(), _binary_cloud_bmp_start, size, x, y, width,
+                             height, kCloudKey);
+}
 
 void gui_log(const char* message) {
     serial::write("[gui] ");
@@ -79,6 +92,11 @@ struct Window {
     i32 w = 0;
     i32 h = 0;
     u32 z = 0;
+    bool maximized = false;
+    i32 restore_x = 0;
+    i32 restore_y = 0;
+    i32 restore_w = 0;
+    i32 restore_h = 0;
     apphost::AppState state;
 };
 
@@ -211,6 +229,7 @@ void open_window(apphost::AppId id) {
     Window& win = g_windows[free_index];
     win.open = true;
     win.minimized = false;
+    win.maximized = false;
     win.app = id;
     i32 width = 320;
     i32 height = 200;
@@ -271,8 +290,16 @@ void open_window(apphost::AppId id) {
     activate(static_cast<u32>(free_index));
 }
 
+bool pointer_inside(i32 x, i32 y, i32 w, i32 h) {
+    const i32 px = fb::pointer_x();
+    const i32 py = fb::pointer_y();
+    return px >= x && py >= y && px < x + w && py < y + h;
+}
+
 void draw_caption_button(i32 x, i32 y, i32 w, i32 h, u32 color) {
-    fb::rounded_rect(g_scratch.target, x, y, w, h, 3, color);
+    const bool hot = pointer_inside(x, y, w, h);
+    fb::rounded_rect(g_scratch.target, x, y, w, h, 3, hot ? fb::blend(color, 0xFFFFFF, 70)
+                                                          : color);
     fb::rounded_rect(g_scratch.target, x + 1, y + 1, w - 2, h - 2, 3,
                      fb::blend(color, 0xFFFFFF, 90));
 }
@@ -526,11 +553,8 @@ void draw_taskbar() {
     // Start button with the four-colour flag.
     fb::rounded_rect(g_scratch.target, 3, top + 3, 80, kTaskbarHeight - 6, 10, kStartBottom);
     fb::rounded_rect(g_scratch.target, 5, top + 4, 76, 9, 7, kStartTop);
-    fill_rect(9, top + 9, 6, 6, 0xE85B4A);
-    fill_rect(16, top + 9, 6, 6, 0x7ED32B);
-    fill_rect(9, top + 16, 6, 6, 0x2A6BE0);
-    fill_rect(16, top + 16, 6, 6, 0xF5D800);
-    draw_text_transparent(30, top + 8, "start", kWhite);
+    draw_cloud(7, top + 7, 26, 16);
+    draw_text_transparent(40, top + 8, "start", kWhite);
 
     // Window buttons.
     i32 x = 88;
@@ -547,11 +571,19 @@ void draw_taskbar() {
         x += 128;
     }
 
-    // Notification area with the clock.
-    const i32 nw = 96;
+    // Notification area: speaker, network and clock.
+    const i32 nw = 118;
     fb::vgradient(g_scratch.target, w - nw, top + 1, nw, kTaskbarHeight - 2, kNotifyTop,
                   kNotifyBottom);
-    draw_text_transparent(w - nw + 12, top + 9, g_clock_text, kWhite);
+    // Speaker.
+    fill_rect(w - nw + 10, top + 13, 5, 6, kWhite);
+    fb::line(g_scratch.target, w - nw + 15, top + 13, w - nw + 19, top + 10, kWhite);
+    fb::line(g_scratch.target, w - nw + 15, top + 18, w - nw + 19, top + 21, kWhite);
+    // Network.
+    fill_rect(w - nw + 30, top + 12, 12, 8, 0xDCEBFF);
+    fill_rect(w - nw + 32, top + 14, 8, 4, 0x1C6BD8);
+    fill_rect(w - nw + 34, top + 21, 4, 2, kWhite);
+    draw_text_transparent(w - nw + 50, top + 9, g_clock_text, kWhite);
 }
 
 bool start_menu_rect(Rect* out) {
@@ -578,7 +610,7 @@ void draw_start_menu() {
     fb::rounded_top_vgradient(g_scratch.target, menu.x + 2, menu.y + 1, menu.w - 4,
                               kMenuHeader, 9, 0x1C6BD8, 0x5AA0F0);
     fb::rounded_rect(g_scratch.target, menu.x + 10, menu.y + 9, 38, 38, 6, kWhite);
-    fill_rect(menu.x + 14, menu.y + 13, 30, 30, 0x9CC3F0);
+    draw_cloud(menu.x + 14, menu.y + 19, 30, 19);
     draw_text_transparent(menu.x + 56, menu.y + 12, "Breeze", kWhite);
     draw_text_transparent(menu.x + 56, menu.y + 30, "Breeze OS XP", 0xDCEBFF);
 
@@ -587,9 +619,14 @@ void draw_start_menu() {
     const i32 left_w = kMenuLeftWidth - 10;
     const char* left_items[kMenuRows] = {"Notepad",  "Paintbrush",  "Clock", "Calculator",
                                          "System Info", "Terminal", "My Computer"};
+    const i32 pointer_x = fb::pointer_x();
+    const i32 pointer_y = fb::pointer_y();
     for (i32 i = 0; i < kMenuRows; ++i) {
         const i32 iy = menu.y + kMenuHeader + i * kMenuRowHeight;
-        fill_rect(left_x, iy, left_w, kMenuRowHeight - 3, kWhite);
+        const bool hot = pointer_y >= iy && pointer_y < iy + kMenuRowHeight &&
+                         pointer_x >= left_x && pointer_x < left_x + left_w;
+        fill_rect(left_x, iy, left_w, kMenuRowHeight - 3,
+                  hot ? 0xD3E5FA : kWhite);
         fb::rounded_rect(g_scratch.target, left_x + 4, iy + 5, 15, 15, 3, 0x4A90E2);
         draw_text_transparent(left_x + 26, iy + 3, left_items[i], kBlack);
     }
@@ -602,6 +639,11 @@ void draw_start_menu() {
                                   "Shut Down"};
     for (i32 i = 0; i < 4; ++i) {
         const i32 iy = menu.y + kMenuHeader + 8 + i * 22;
+        const bool hot = pointer_y >= iy && pointer_y < iy + 22 && pointer_x >= rx &&
+                         pointer_x < rx + rw;
+        if (hot) {
+            fill_rect(rx, iy, rw, 22, 0xB8D4F5);
+        }
         fb::rounded_rect(g_scratch.target, rx + 6, iy + 4, 13, 13, 3, 0x2C5FD8);
         draw_text_transparent(rx + 26, iy + 1, right_items[i], 0x0A246A);
     }
@@ -611,7 +653,7 @@ void draw_start_menu() {
     fb::vgradient(g_scratch.target, menu.x + 2, fy, menu.w - 4, kMenuFooter - 3, 0x2E7BE0,
                   0x1250B8);
     draw_text_transparent(menu.x + 16, fy + 8, "Log Off", kWhite);
-    draw_text_transparent(menu.x + menu.w - 116, fy + 8, "Turn Off Computer", kWhite);
+    draw_text_transparent(menu.x + menu.w - 144, fy + 8, "Turn Off Computer", kWhite);
 }
 
 void render() {
@@ -738,12 +780,14 @@ void handle_left_down(i32 mx, i32 my) {
             return;
         }
         g_start_menu = false;
+        serial::write("[gui] menu close\n");
     }
 
     // Taskbar.
     if (my >= screen_height() - kTaskbarHeight) {
         if (mx >= 3 && mx < 83) {
             g_start_menu = !g_start_menu;
+            serial::write(g_start_menu ? "[gui] menu open\n" : "[gui] menu close\n");
             return;
         }
         i32 x = 88;
@@ -791,6 +835,30 @@ void handle_left_down(i32 mx, i32 my) {
             serial::write("\n");
             win.minimized = true;
             refresh_active();
+            return;
+        }
+        if (maximize_rect(win).contains(mx, my)) {
+            if (win.maximized) {
+                win.x = win.restore_x;
+                win.y = win.restore_y;
+                win.w = win.restore_w;
+                win.h = win.restore_h;
+                win.maximized = false;
+                serial::write("[gui] restore ");
+            } else {
+                win.restore_x = win.x;
+                win.restore_y = win.y;
+                win.restore_w = win.w;
+                win.restore_h = win.h;
+                win.x = 0;
+                win.y = 0;
+                win.w = screen_width();
+                win.h = work_height();
+                win.maximized = true;
+                serial::write("[gui] maximize ");
+            }
+            serial::write(apphost::title(win.app));
+            serial::write("\n");
             return;
         }
         if (my < win.y + kTitleHeight && title_rect(win).contains(mx, my)) {
@@ -878,6 +946,7 @@ void handle_keyboard() {
         if (key == keyboard::KeyEscape) {
             if (g_start_menu) {
                 g_start_menu = false;
+                serial::write("[gui] menu close\n");
                 continue;
             }
             g_running = false;
@@ -905,6 +974,11 @@ void handle_keyboard() {
         }
         if (key == keyboard::KeyF6) {
             open_window(apphost::AppTerminal);
+            continue;
+        }
+        if (key == keyboard::KeyF10) {
+            g_start_menu = !g_start_menu;
+            serial::write(g_start_menu ? "[gui] menu open\n" : "[gui] menu close\n");
             continue;
         }
         Window* active = window_at(g_active);

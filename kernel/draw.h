@@ -57,6 +57,12 @@ void rounded_rect(const DrawTarget& target, i32 x, i32 y, i32 w, i32 h, i32 radi
                   u32 color);
 void rounded_top_vgradient(const DrawTarget& target, i32 x, i32 y, i32 w, i32 h,
                            i32 radius, u32 top, u32 bottom);
+
+// Draws a 24/32-bpp BMP, skipping pixels that match |key| (colour-keyed sprite).
+bool draw_bmp_keyed(const DrawTarget& target, const u8* data, u32 size, i32 x, i32 y,
+                    u32 key);
+bool draw_bmp_keyed_sized(const DrawTarget& target, const u8* data, u32 size, i32 x,
+                          i32 y, i32 width, i32 height, u32 key);
 void bevel_sunken(const DrawTarget& target, i32 x, i32 y, i32 w, i32 h);
 
 // Present the back buffer to the physical framebuffer.

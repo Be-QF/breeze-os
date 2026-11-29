@@ -11,18 +11,18 @@
 
 namespace {
 
-constexpr u32 kFace = 0xC0C0C0;
-constexpr u32 kWhite = 0xFFFFFF;
-constexpr u32 kBlack = 0x000000;
-constexpr u32 kNavy = 0x000080;
-constexpr u32 kMaroon = 0x800000;
+[[maybe_unused]] constexpr u32 kFace = 0xC0C0C0;
+[[maybe_unused]] constexpr u32 kWhite = 0xFFFFFF;
+[[maybe_unused]] constexpr u32 kBlack = 0x000000;
+[[maybe_unused]] constexpr u32 kNavy = 0x000080;
+[[maybe_unused]] constexpr u32 kMaroon = 0x800000;
 
 // ------------------------------------------------------------ primitives ---
 void fill(const apphost::Window& w, i32 x, i32 y, i32 width, i32 height, u32 color) {
     fb::rect(w.target, w.x + x, w.y + y, width, height, color);
 }
 
-void text_bg(const apphost::Window& w, i32 x, i32 y, const char* s, u32 color, u32 background) {
+[[maybe_unused]] void text_bg(const apphost::Window& w, i32 x, i32 y, const char* s, u32 color, u32 background) {
     fb::text(w.target, w.x + x, w.y + y, s, color, background);
 }
 
@@ -34,11 +34,11 @@ void glyph(const apphost::Window& w, i32 x, i32 y, char c, u32 color, u32 backgr
     fb::glyph(w.target, w.x + x, w.y + y, c, color, background);
 }
 
-void raised(const apphost::Window& w, i32 x, i32 y, i32 width, i32 height) {
+[[maybe_unused]] void raised(const apphost::Window& w, i32 x, i32 y, i32 width, i32 height) {
     fb::bevel_raised(w.target, w.x + x, w.y + y, width, height);
 }
 
-void sunken(const apphost::Window& w, i32 x, i32 y, i32 width, i32 height) {
+[[maybe_unused]] void sunken(const apphost::Window& w, i32 x, i32 y, i32 width, i32 height) {
     fb::bevel_sunken(w.target, w.x + x, w.y + y, width, height);
 }
 
@@ -76,6 +76,30 @@ void append(char* buffer, usize size, const char* text) {
         ++i;
     }
     buffer[used + i] = '\0';
+}
+
+// ------------------------------------------------------ XP widget helpers --
+void xp_key(const apphost::Window& w, i32 x, i32 y, i32 width, i32 height, bool accent) {
+    const u32 top = accent ? 0xDCE9F8 : 0xFFFFFF;
+    const u32 bottom = accent ? 0xB8CFEA : 0xE4E4E4;
+    fb::rounded_rect(w.target, w.x + x, w.y + y, width, height, 4, 0x7F9DB9);
+    fb::rounded_top_vgradient(w.target, w.x + x + 1, w.y + y + 1, width - 2, height - 2, 3,
+                              top, bottom);
+}
+
+[[maybe_unused]] void xp_panel(const apphost::Window& w, i32 x, i32 y, i32 width, i32 height) {
+    fb::rounded_rect(w.target, w.x + x, w.y + y, width, height, 3, 0x7F9DB9);
+    fb::rect(w.target, w.x + x + 1, w.y + y + 1, width - 2, height - 2, 0xFFFFFF);
+}
+
+void xp_header(const apphost::Window& w, i32 x, i32 y, i32 width, i32 height,
+               const char* title, const char* subtitle) {
+    fb::rounded_top_vgradient(w.target, w.x + x, w.y + y, width, height, 5, 0x1C6BD8,
+                              0x5AA0F0);
+    text_t(w, x + 10, y + 6, title, 0xFFFFFF);
+    if (subtitle) {
+        text_t(w, x + 10, y + 22, subtitle, 0xDCEBFF);
+    }
 }
 
 // ----------------------------------------------------------------- clock ---
@@ -150,13 +174,13 @@ TimeNow read_time() {
 }
 
 void paint_clock(const apphost::Window& w) {
-    fill(w, 0, 0, w.width, w.height, kFace);
+    fill(w, 0, 0, w.width, w.height, 0xECE9D8);
     const i32 radius_base = (w.width < w.height ? w.width : w.height);
     const i32 radius = radius_base / 2 - 8;
     const i32 cx = w.width / 2;
     const i32 cy = w.height / 2 - 4;
 
-    // Circular face rasterised row by row.
+    // White dial with a Luna blue rim.
     for (i32 y = -radius; y <= radius; ++y) {
         const i32 rr = radius * radius - y * y;
         if (rr < 0) {
@@ -166,18 +190,21 @@ void paint_clock(const apphost::Window& w) {
         while ((s + 1) * (s + 1) <= rr) {
             ++s;
         }
-        fill(w, cx - s, cy + y, s * 2 + 1, 1, kWhite);
+        fill(w, cx - s, cy + y, s * 2 + 1, 1, 0xFFFFFF);
+        // Rim pixels at both ends.
+        fill(w, cx - s, cy + y, 2, 1, 0x0054E3);
+        fill(w, cx + s - 1, cy + y, 2, 1, 0x0054E3);
     }
-    // Outline and ticks.
+    // Hour ticks.
     for (i32 hour = 0; hour < 12; ++hour) {
         const i32 angle = hour * 30;
         const i32 sx = sin10k(angle);
         const i32 cc = cos10k(angle);
-        const i32 x1 = cx + (sx * (radius - 3)) / 10000;
-        const i32 y1 = cy - (cc * (radius - 3)) / 10000;
-        const i32 x2 = cx + (sx * (radius - 8)) / 10000;
-        const i32 y2 = cy - (cc * (radius - 8)) / 10000;
-        line(w, x1, y1, x2, y2, kBlack);
+        const i32 x1 = cx + (sx * (radius - 4)) / 10000;
+        const i32 y1 = cy - (cc * (radius - 4)) / 10000;
+        const i32 x2 = cx + (sx * (radius - 9)) / 10000;
+        const i32 y2 = cy - (cc * (radius - 9)) / 10000;
+        line(w, x1, y1, x2, y2, 0x0A246A);
     }
     const TimeNow now = read_time();
     const i32 hour_angle = static_cast<i32>((now.hour % 12) * 30 + now.minute / 2);
@@ -187,12 +214,12 @@ void paint_clock(const apphost::Window& w) {
     const i32 minute_len = radius * 75 / 100;
     const i32 second_len = radius * 86 / 100;
     line(w, cx, cy, cx + (sin10k(hour_angle) * hour_len) / 10000,
-         cy - (cos10k(hour_angle) * hour_len) / 10000, kBlack);
+         cy - (cos10k(hour_angle) * hour_len) / 10000, 0x0A246A);
     line(w, cx, cy, cx + (sin10k(minute_angle) * minute_len) / 10000,
-         cy - (cos10k(minute_angle) * minute_len) / 10000, kBlack);
+         cy - (cos10k(minute_angle) * minute_len) / 10000, 0x0A246A);
     line(w, cx, cy, cx + (sin10k(second_angle) * second_len) / 10000,
-         cy - (cos10k(second_angle) * second_len) / 10000, kMaroon);
-    fill(w, cx - 2, cy - 2, 5, 5, kBlack);
+         cy - (cos10k(second_angle) * second_len) / 10000, 0xC75050);
+    fill(w, cx - 2, cy - 2, 5, 5, 0x0A246A);
 
     char buffer[12];
     buffer[0] = static_cast<char>('0' + now.hour / 10);
@@ -204,7 +231,7 @@ void paint_clock(const apphost::Window& w) {
     buffer[6] = static_cast<char>('0' + now.second / 10);
     buffer[7] = static_cast<char>('0' + now.second % 10);
     buffer[8] = '\0';
-    text_bg(w, cx - 34, w.height - 20, buffer, kBlack, kFace);
+    text_t(w, cx - 34, w.height - 20, buffer, 0x0A246A);
 }
 
 // ------------------------------------------------------------ calculator ---
@@ -295,10 +322,10 @@ void calc_equals(apphost::AppState& state) {
 }
 
 void paint_calculator(const apphost::Window& w) {
-    fill(w, 0, 0, w.width, w.height, kFace);
-    // Display.
-    fill(w, 8, 8, w.width - 16, 24, kWhite);
-    sunken(w, 8, 8, w.width - 16, 24);
+    fill(w, 0, 0, w.width, w.height, 0xECE9D8);
+    // Display panel.
+    fb::rounded_rect(w.target, w.x + 8, w.y + 6, w.width - 16, 28, 3, 0x7F9DB9);
+    fb::rect(w.target, w.x + 9, w.y + 7, w.width - 18, 26, 0xFFFFFF);
     char display[16];
     if (w.state) {
         CalcState* calc = calc_state(*w.state);
@@ -307,9 +334,8 @@ void paint_calculator(const apphost::Window& w) {
         strcpy(display, "0");
     }
     const u32 dw = fb::text_width(display);
-    text_bg(w, w.width - 16 - static_cast<i32>(dw), 12, display, kBlack, kWhite);
+    text_t(w, w.width - 16 - static_cast<i32>(dw), w.y == 0 ? 0 : 12, display, 0x0A246A);
 
-    // Keys.
     const char* labels[16] = {"C", "<", "%", "/", "7", "8", "9", "*",
                               "4", "5", "6", "-", "1", "2", "3", "+"};
     for (i32 i = 0; i < 16; ++i) {
@@ -317,45 +343,44 @@ void paint_calculator(const apphost::Window& w) {
         const i32 row = i / 4;
         const i32 x = 8 + col * kKeyStepX;
         const i32 y = 38 + row * kKeyStepY;
-        fill(w, x, y, kKeyW, kKeyH, kFace);
-        raised(w, x, y, kKeyW, kKeyH);
+        xp_key(w, x, y, kKeyW, kKeyH, (i % 4) == 3);
         const u32 lw = fb::text_width(labels[i]);
-        text_t(w, x + (kKeyW - static_cast<i32>(lw)) / 2, y + 5, labels[i], kBlack);
+        text_t(w, x + (kKeyW - static_cast<i32>(lw)) / 2, y + 6, labels[i], 0x0A246A);
     }
-    // Bottom row: 0, ., =.
     const i32 bottom_y = 38 + 4 * kKeyStepY;
-    fill(w, 8, bottom_y, kKeyW, kKeyH, kFace);
-    raised(w, 8, bottom_y, kKeyW, kKeyH);
-    text_t(w, 8 + 16, bottom_y + 5, "0", kBlack);
-    fill(w, 8 + kKeyStepX, bottom_y, kKeyW, kKeyH, kFace);
-    raised(w, 8 + kKeyStepX, bottom_y, kKeyW, kKeyH);
-    text_t(w, 8 + kKeyStepX + 16, bottom_y + 5, ".", kBlack);
-    fill(w, 8 + 2 * kKeyStepX, bottom_y, kKeyW * 2, kKeyH, kFace);
-    raised(w, 8 + 2 * kKeyStepX, bottom_y, kKeyW * 2, kKeyH);
-    text_t(w, 8 + 2 * kKeyStepX + 38, bottom_y + 5, "=", kBlack);
+    xp_key(w, 8, bottom_y, kKeyW, kKeyH, false);
+    text_t(w, 8 + 16, bottom_y + 6, "0", 0x0A246A);
+    xp_key(w, 8 + kKeyStepX, bottom_y, kKeyW, kKeyH, false);
+    text_t(w, 8 + kKeyStepX + 16, bottom_y + 6, ".", 0x0A246A);
+    xp_key(w, 8 + 2 * kKeyStepX, bottom_y, kKeyW * 2, kKeyH, true);
+    text_t(w, 8 + 2 * kKeyStepX + 38, bottom_y + 6, "=", 0x0A246A);
 }
 
 // --------------------------------------------------------------- notepad ---
 void paint_notepad(const apphost::Window& w) {
-    fill(w, 0, 0, w.width, w.height, kFace);
-    text_t(w, 4, 1, "File", kBlack);
-    text_t(w, 44, 1, "Edit", kBlack);
-    text_t(w, 84, 1, "Help", kBlack);
-    fill(w, 0, 18, w.width, 1, 0x808080);
+    fill(w, 0, 0, w.width, w.height, 0xECE9D8);
+    // XP menu bar.
+    fill(w, 0, 0, w.width, 20, 0xECE9D8);
+    text_t(w, 6, 2, "File", 0x000000);
+    text_t(w, 46, 2, "Edit", 0x000000);
+    text_t(w, 86, 2, "Format", 0x000000);
+    text_t(w, 142, 2, "View", 0x000000);
+    text_t(w, 182, 2, "Help", 0x000000);
+    fill(w, 0, 20, w.width, 1, 0xB8C4D8);
 
-    const i32 ex = 2;
-    const i32 ey = 20;
-    const i32 ew = w.width - 4;
-    const i32 eh = w.height - ey - 2;
-    fill(w, ex, ey, ew, eh, kWhite);
-    sunken(w, ex, ey, ew, eh);
+    const i32 ex = 4;
+    const i32 ey = 24;
+    const i32 ew = w.width - 8;
+    const i32 eh = w.height - ey - 4;
+    fb::rounded_rect(w.target, w.x + ex, w.y + ey, ew, eh, 3, 0x7F9DB9);
+    fb::rect(w.target, w.x + ex + 1, w.y + ey + 1, ew - 2, eh - 2, 0xFFFFFF);
     if (!w.state) {
         return;
     }
     const apphost::AppState& state = *w.state;
     i32 line_no = 0;
     i32 col = 0;
-    const i32 max_lines = (eh - 8) / 16;
+    const i32 max_lines = (eh - 10) / 16;
     for (u32 i = 0; i < state.text_length && line_no < max_lines; ++i) {
         const char c = state.text[i];
         if (c == '\n') {
@@ -363,14 +388,14 @@ void paint_notepad(const apphost::Window& w) {
             col = 0;
             continue;
         }
-        if (4 + col * 8 + 8 > ew - 8) {
+        if (6 + col * 8 + 8 > ew - 10) {
             continue;
         }
-        glyph(w, ex + 4 + col * 8, ey + 4 + line_no * 16, c, kBlack, kWhite);
+        glyph(w, ex + 6 + col * 8, ey + 5 + line_no * 16, c, 0x000000, 0xFFFFFF);
         ++col;
     }
     if (line_no < max_lines) {
-        fill(w, ex + 4 + col * 8, ey + 4 + line_no * 16, 1, 15, kBlack);
+        fill(w, ex + 6 + col * 8, ey + 5 + line_no * 16, 1, 15, 0x000000);
     }
 }
 
@@ -386,17 +411,20 @@ u32 palette_color(u32 index) {
 }
 
 void paint_paint(const apphost::Window& w) {
-    fill(w, 0, 0, w.width, w.height, kFace);
+    fill(w, 0, 0, w.width, w.height, 0xECE9D8);
+    // Colour palette.
     for (i32 i = 0; i < 8; ++i) {
-        fill(w, 6 + i * 22, 4, 18, 18, palette_color(static_cast<u32>(i)));
-        raised(w, 6 + i * 22, 4, 18, 18);
+        const i32 x = 6 + i * 22;
+        fb::rounded_rect(w.target, w.x + x, w.y + 4, 20, 20, 3, 0x7F9DB9);
+        fill(w, x + 2, 6, 16, 16, palette_color(static_cast<u32>(i)));
     }
+    // Canvas.
     const i32 cx = 4;
-    const i32 cy = 26;
+    const i32 cy = 28;
     const i32 cw = w.width - 8;
     const i32 ch = w.height - cy - 4;
-    fill(w, cx, cy, cw, ch, kWhite);
-    sunken(w, cx, cy, cw, ch);
+    fb::rounded_rect(w.target, w.x + cx, w.y + cy, cw, ch, 3, 0x7F9DB9);
+    fill(w, cx + 1, cy + 1, cw - 2, ch - 2, 0xFFFFFF);
     if (!w.state) {
         return;
     }
@@ -452,10 +480,8 @@ void paint_click(apphost::AppState& state, i32 x, i32 y) {
 
 // ------------------------------------------------------------ system info --
 void paint_sysinfo(const apphost::Window& w) {
-    fill(w, 0, 0, w.width, w.height, kFace);
-    fill(w, 6, 6, w.width - 12, 36, kNavy);
-    text_bg(w, 12, 10, "Breeze OS XP", kWhite, kNavy);
-    text_bg(w, 12, 24, "C++ x86 operating system", 0xA0C0FF, kNavy);
+    fill(w, 0, 0, w.width, w.height, 0xECE9D8);
+    xp_header(w, 4, 4, w.width - 8, 40, "Breeze OS XP", "C++ x86 operating system");
 
     char buffer[56];
     char num[12];
@@ -464,7 +490,7 @@ void paint_sysinfo(const apphost::Window& w) {
     format_int(static_cast<i32>(memory::usable_bytes() >> 20), num, sizeof(num));
     append(buffer, sizeof(buffer), num);
     append(buffer, sizeof(buffer), " MB");
-    text_t(w, 14, 50, buffer, kBlack);
+    text_t(w, 16, 54, buffer, 0x0A246A);
 
     buffer[0] = '\0';
     append(buffer, sizeof(buffer), "Video: ");
@@ -474,79 +500,79 @@ void paint_sysinfo(const apphost::Window& w) {
     format_int(static_cast<i32>(fb::height()), num, sizeof(num));
     append(buffer, sizeof(buffer), num);
     append(buffer, sizeof(buffer), "x32");
-    text_t(w, 14, 68, buffer, kBlack);
+    text_t(w, 16, 72, buffer, 0x0A246A);
 
     buffer[0] = '\0';
     append(buffer, sizeof(buffer), "Heap: ");
     format_int(static_cast<i32>(heap::total() >> 10), num, sizeof(num));
     append(buffer, sizeof(buffer), num);
     append(buffer, sizeof(buffer), " KB");
-    text_t(w, 14, 86, buffer, kBlack);
+    text_t(w, 16, 90, buffer, 0x0A246A);
 
     buffer[0] = '\0';
     append(buffer, sizeof(buffer), "Uptime: ");
     format_int(static_cast<i32>(timer::seconds()), num, sizeof(num));
     append(buffer, sizeof(buffer), num);
     append(buffer, sizeof(buffer), " s");
-    text_t(w, 14, 104, buffer, kBlack);
+    text_t(w, 16, 108, buffer, 0x0A246A);
 
     buffer[0] = '\0';
     append(buffer, sizeof(buffer), "ACPI: ");
     append(buffer, sizeof(buffer), acpi::available() ? "available" : "fallback");
-    text_t(w, 14, 122, buffer, kBlack);
+    text_t(w, 16, 126, buffer, 0x0A246A);
 
     buffer[0] = '\0';
     append(buffer, sizeof(buffer), "RAMFS files: ");
     format_int(static_cast<i32>(ramfs::file_count()), num, sizeof(num));
     append(buffer, sizeof(buffer), num);
-    text_t(w, 14, 140, buffer, kBlack);
+    text_t(w, 16, 144, buffer, 0x0A246A);
 
-    const i32 bx = w.width - 80;
-    const i32 by = w.height - 32;
-    fill(w, bx, by, 70, 24, kFace);
-    raised(w, bx, by, 70, 24);
-    text_t(w, bx + 26, by + 4, "OK", kBlack);
+    const i32 bx = w.width - 88;
+    const i32 by = w.height - 34;
+    xp_key(w, bx, by, 76, 26, true);
+    text_t(w, bx + 28, by + 7, "OK", 0x0A246A);
 }
 
 // -------------------------------------------------------------- computer ---
 void paint_computer(const apphost::Window& w) {
-    fill(w, 0, 0, w.width, w.height, kFace);
-    fill(w, 8, 8, 34, 30, kFace);
-    raised(w, 8, 8, 34, 30);
-    fill(w, 12, 12, 26, 22, kNavy);
-    fill(w, 15, 15, 20, 2, 0x40A0FF);
-    text_t(w, 70, 12, "My Computer", kBlack);
+    fill(w, 0, 0, w.width, w.height, 0xECE9D8);
+    xp_header(w, 4, 4, w.width - 8, 40, "My Computer", "Breeze OS XP");
+
+    // Explorer-style list area.
+    fb::rounded_rect(w.target, w.x + 6, w.y + 48, w.width - 12, w.height - 58, 3, 0x7F9DB9);
+    fill(w, 7, 49, w.width - 14, w.height - 60, 0xFFFFFF);
 
     char buffer[40];
     char num[12];
     buffer[0] = '\0';
-    append(buffer, sizeof(buffer), "RAM ");
+    append(buffer, sizeof(buffer), "Local Disk (C:)   RAM ");
     format_int(static_cast<i32>(memory::usable_bytes() >> 20), num, sizeof(num));
     append(buffer, sizeof(buffer), num);
     append(buffer, sizeof(buffer), " MB");
-    text_t(w, 70, 30, buffer, kBlack);
+    text_t(w, 16, 56, buffer, 0x0A246A);
 
     buffer[0] = '\0';
-    append(buffer, sizeof(buffer), "Files ");
+    append(buffer, sizeof(buffer), "Files             ");
     format_int(static_cast<i32>(ramfs::file_count()), num, sizeof(num));
     append(buffer, sizeof(buffer), num);
-    text_t(w, 70, 48, buffer, kBlack);
+    text_t(w, 16, 80, buffer, 0x0A246A);
 
-    text_t(w, 12, 80, "Breeze OS XP  (C++ x86)", kBlack);
-    text_t(w, 12, 100, "El Torito CD boot, BIOS firmware", kBlack);
+    text_t(w, 16, 104, "Breeze OS XP  (C++ x86)", 0x0A246A);
+    text_t(w, 16, 128, "El Torito CD boot, BIOS firmware", 0x0A246A);
 }
 
 // -------------------------------------------------------------- terminal ---
 void paint_terminal(const apphost::Window& w) {
-    fill(w, 0, 0, w.width, w.height, kBlack);
-    text_bg(w, 4, 2, "Breeze XP terminal - type help", 0x00FF00, kBlack);
+    fill(w, 0, 0, w.width, w.height, 0x000000);
+    text_bg(w, 4, 2, "Breeze XP Command Prompt", 0xC0C0C0, 0x000000);
+    text_bg(w, 4, 20, "C:\\BREEZE>", 0xFFFFFF, 0x000000);
     if (!w.state) {
         return;
     }
     const apphost::AppState& state = *w.state;
     i32 line_no = 0;
     i32 col = 0;
-    const i32 max_lines = (w.height - 26) / 16;
+    const i32 max_lines = (w.height - 44) / 16;
     for (u32 i = 0; i < state.text_length && line_no < max_lines; ++i) {
         const char c = state.text[i];
         if (c == '\n') {
@@ -554,11 +580,11 @@ void paint_terminal(const apphost::Window& w) {
             col = 0;
             continue;
         }
-        glyph(w, 4 + col * 8, 20 + line_no * 16, c, 0x00FF00, kBlack);
+        glyph(w, 4 + col * 8, 38 + line_no * 16, c, 0xFFFFFF, 0x000000);
         ++col;
     }
     if (line_no < max_lines) {
-        fill(w, 4 + col * 8, 20 + line_no * 16, 1, 15, 0x00FF00);
+        fill(w, 4 + col * 8, 38 + line_no * 16, 1, 15, 0xFFFFFF);
     }
 }
 

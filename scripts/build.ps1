@@ -184,6 +184,23 @@ finally {
 }
 $objects.Add($logoObject)
 
+# The Breeze cloud emblem (black hollow cloud on a magenta colour key).
+$cloudAsset = Join-Path $Root 'assets\cloud.bmp'
+if (-not (Test-Path $cloudAsset)) {
+    throw "missing asset: $cloudAsset (regenerate with: python tools\make_assets.py --cloud)"
+}
+$cloudObject = Join-Path $BuildDir 'cloud.o'
+Copy-Item $cloudAsset (Join-Path $BuildDir 'cloud.bmp') -Force
+Push-Location $BuildDir
+try {
+    Invoke-Tool $toolchain.Objcopy @('-I', 'binary', '-O', 'elf32-i386', '-B', 'i386',
+        'cloud.bmp', 'cloud.o')
+}
+finally {
+    Pop-Location
+}
+$objects.Add($cloudObject)
+
 Write-Step 'linking the kernel'
 $kernelElf = Join-Path $BuildDir 'breeze.elf'
 $kernelBinary = Join-Path $BuildDir 'kernel.bin'

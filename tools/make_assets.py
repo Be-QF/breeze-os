@@ -137,3 +137,36 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+def write_cloud(source_png, output):
+    """Crop the black cloud outline and save it as a colour-keyed BMP."""
+    from PIL import Image
+    image = Image.open(source_png).convert('RGB')
+    pixels = image.load()
+    width, height = image.size
+    min_x, min_y, max_x, max_y = width, height, -1, -1
+    for y in range(height):
+        for x in range(width):
+            r, g, b = pixels[x, y]
+            if r < 100 and g < 100 and b < 100:
+                min_x = min(min_x, x)
+                min_y = min(min_y, y)
+                max_x = max(max_x, x)
+                max_y = max(max_y, y)
+    if max_x < 0:
+        raise SystemExit('no dark pixels in the cloud image')
+    pad = 8
+    crop = image.crop((max(0, min_x - pad), max(0, min_y - pad),
+                       min(width, max_x + 1 + pad), min(height, max_y + 1 + pad)))
+    scale = 96.0 / crop.width
+    crop = crop.resize((96, max(1, int(crop.height * scale))), Image.LANCZOS)
+    out = Image.new('RGB', crop.size, (255, 0, 255))
+    source = crop.load()
+    target = out.load()
+    for y in range(crop.height):
+        for x in range(crop.width):
+            r, g, b = source[x, y]
+            if r < 170 and g < 170 and b < 170:
+                target[x, y] = (r, g, b)
+    out.save(output)

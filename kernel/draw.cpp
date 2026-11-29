@@ -344,4 +344,98 @@ void rounded_top_vgradient(const DrawTarget& target, i32 x, i32 y, i32 w, i32 h,
     }
 }
 
+bool draw_bmp_keyed(const DrawTarget& target, const u8* data, u32 size, i32 x, i32 y,
+                    u32 key) {
+    if (!data || size < 54 || data[0] != 'B' || data[1] != 'M') {
+        return false;
+    }
+    const u32 offset = *reinterpret_cast<const u32*>(data + 10);
+    const i32 width = *reinterpret_cast<const i32*>(data + 18);
+    const i32 height = *reinterpret_cast<const i32*>(data + 22);
+    const u16 bits = *reinterpret_cast<const u16*>(data + 28);
+    const u32 compression = *reinterpret_cast<const u32*>(data + 30);
+    if (width <= 0 || height == 0 || compression != 0 || (bits != 24 && bits != 32)) {
+        return false;
+    }
+    const bool top_down = height < 0;
+    const u32 image_height = top_down ? static_cast<u32>(-height) : static_cast<u32>(height);
+    const u32 row_bytes = ((static_cast<u32>(width) * bits + 31) / 32) * 4;
+    if (static_cast<u64>(offset) + static_cast<u64>(row_bytes) * image_height > size) {
+        return false;
+    }
+    const u32 bytes_per_pixel = bits / 8;
+    for (u32 row = 0; row < image_height; ++row) {
+        const i32 screen_y = y + static_cast<i32>(row);
+        if (screen_y < 0 || screen_y >= static_cast<i32>(target.height)) {
+            continue;
+        }
+        const u32 source_row = top_down ? row : image_height - 1 - row;
+        const u8* source = data + offset + source_row * row_bytes;
+        for (u32 col = 0; col < static_cast<u32>(width); ++col) {
+            const i32 screen_x = x + static_cast<i32>(col);
+            if (screen_x < 0 || screen_x >= static_cast<i32>(target.width)) {
+                continue;
+            }
+            const u8* texel = source + col * bytes_per_pixel;
+            const u32 color = (static_cast<u32>(texel[2]) << 16) |
+                              (static_cast<u32>(texel[1]) << 8) | texel[0];
+            if (color == key) {
+                continue;
+            }
+            pixel(target, screen_x, screen_y, color);
+        }
+    }
+    return true;
+}
+
+bool draw_bmp_keyed_sized(const DrawTarget& target, const u8* data, u32 size, i32 x,
+                          i32 y, i32 width, i32 height, u32 key) {
+    if (!data || size < 54 || data[0] != 'B' || data[1] != 'M' || width <= 0 ||
+        height <= 0) {
+        return false;
+    }
+    const u32 offset = *reinterpret_cast<const u32*>(data + 10);
+    const i32 src_width = *reinterpret_cast<const i32*>(data + 18);
+    const i32 src_height = *reinterpret_cast<const i32*>(data + 22);
+    const u16 bits = *reinterpret_cast<const u16*>(data + 28);
+    const u32 compression = *reinterpret_cast<const u32*>(data + 30);
+    if (src_width <= 0 || src_height == 0 || compression != 0 ||
+        (bits != 24 && bits != 32)) {
+        return false;
+    }
+    const bool top_down = src_height < 0;
+    const u32 image_height =
+        top_down ? static_cast<u32>(-src_height) : static_cast<u32>(src_height);
+    const u32 row_bytes = ((static_cast<u32>(src_width) * bits + 31) / 32) * 4;
+    if (static_cast<u64>(offset) + static_cast<u64>(row_bytes) * image_height > size) {
+        return false;
+    }
+    const u32 bytes_per_pixel = bits / 8;
+    for (i32 dy = 0; dy < height; ++dy) {
+        const i32 screen_y = y + dy;
+        if (screen_y < 0 || screen_y >= static_cast<i32>(target.height)) {
+            continue;
+        }
+        const u32 src_row = static_cast<u32>(dy) * image_height / static_cast<u32>(height);
+        const u32 source_row = top_down ? src_row : image_height - 1 - src_row;
+        const u8* source = data + offset + source_row * row_bytes;
+        for (i32 dx = 0; dx < width; ++dx) {
+            const i32 screen_x = x + dx;
+            if (screen_x < 0 || screen_x >= static_cast<i32>(target.width)) {
+                continue;
+            }
+            const u32 src_col = static_cast<u32>(dx) * static_cast<u32>(src_width) /
+                                static_cast<u32>(width);
+            const u8* texel = source + src_col * bytes_per_pixel;
+            const u32 color = (static_cast<u32>(texel[2]) << 16) |
+                              (static_cast<u32>(texel[1]) << 8) | texel[0];
+            if (color == key) {
+                continue;
+            }
+            pixel(target, screen_x, screen_y, color);
+        }
+    }
+    return true;
+}
+
 }  // namespace fb

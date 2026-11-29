@@ -134,6 +134,11 @@ try {
         throw 'the desktop never started'
     }
     Start-Sleep -Milliseconds 400
+    # F10 opens the XP start menu, Esc closes it.
+    Send-Monitor $monitor 'sendkey f10'
+    Wait-For $serial $serialText '[gui] menu open' 8 | Out-Null
+    Send-Monitor $monitor 'sendkey esc'
+    Wait-For $serial $serialText '[gui] menu close' 8 | Out-Null
     Send-Monitor $monitor 'sendkey f1'
     Wait-For $serial $serialText '[gui] open' 8 | Out-Null
     Send-Monitor $monitor 'sendkey esc'
@@ -202,6 +207,8 @@ try {
         'sysinfo command'       = 'paging : on'
         'mode command'          = 'framebuffer'
         'desktop started'       = '[gui] start'
+        'start menu opened'     = '[gui] menu open'
+        'start menu closed'     = '[gui] menu close'
         'desktop opened app'    = '[gui] open'
         'desktop exited'        = '[gui] exit'
         'poweroff message'      = 'Powering off...'
