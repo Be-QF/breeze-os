@@ -128,8 +128,18 @@ try {
     $serial = Connect-Tcp $SerialPort
     Start-Sleep -Milliseconds 300
 
+    # The XP desktop starts by default.  Open an app with F1, then press Esc to
+    # get back to the command line for the shell tests below.
+    if (-not (Wait-For $serial $serialText '[gui] start' $TimeoutSeconds)) {
+        throw 'the desktop never started'
+    }
+    Start-Sleep -Milliseconds 400
+    Send-Monitor $monitor 'sendkey f1'
+    Wait-For $serial $serialText '[gui] open' 8 | Out-Null
+    Send-Monitor $monitor 'sendkey esc'
+    Wait-For $serial $serialText '[gui] exit' 8 | Out-Null
     if (-not (Wait-For $serial $serialText 'breeze>' $TimeoutSeconds)) {
-        throw 'the shell prompt never appeared'
+        throw 'the shell prompt never appeared after leaving the desktop'
     }
     Start-Sleep -Milliseconds 300
 
@@ -171,7 +181,7 @@ try {
     $checks = [ordered]@{
         'stage1 serial banner'  = 'Breeze: booting from CD'
         'stage1 kernel jump'    = 'Breeze: kernel loaded, entering protected mode'
-        'kernel banner'         = 'Breeze OS 1.0'
+        'kernel banner'         = 'Breeze OS 3.0'
         'gdt initialized'       = '[ ok ] GDT'
         'idt/pic initialized'   = '[ ok ] IDT + PIC'
         'pit initialized'       = '[ ok ] PIT'
@@ -191,6 +201,9 @@ try {
         'ramfs listing'         = 'note'
         'sysinfo command'       = 'paging : on'
         'mode command'          = 'framebuffer'
+        'desktop started'       = '[gui] start'
+        'desktop opened app'    = '[gui] open'
+        'desktop exited'        = '[gui] exit'
         'poweroff message'      = 'Powering off...'
     }
 

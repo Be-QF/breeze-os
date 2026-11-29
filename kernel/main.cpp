@@ -1,6 +1,7 @@
 #include "acpi.h"
 #include "console.h"
 #include "cpu.h"
+#include "desktop.h"
 #include "fb.h"
 #include "gdt.h"
 #include "heap.h"
@@ -19,7 +20,7 @@
 
 namespace {
 
-constexpr const char* kVersion = "1.0";
+constexpr const char* kVersion = "3.0";
 
 void print_header() {
     console::set_color(vga::LightCyan, vga::Black);
@@ -91,6 +92,12 @@ extern "C" void kmain(u32 e820_info) {
     console::printf("[ ok ] interrupts enabled\n\n");
 
     io::sti();
+
+    if (desktop::available()) {
+        console::printf("[ ok ] desktop: starting Breeze OS XP\n");
+        desktop::run();
+        console::printf("[ ok ] desktop: closed, command line ready (type 'ui' to return)\n");
+    }
     shell::run();
 
     io::halt_forever();

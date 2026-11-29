@@ -70,6 +70,7 @@ u32 g_pointer_saved[kPointerWidth * kPointerHeight];
 i32 g_pointer_x = 0;
 i32 g_pointer_y = 0;
 bool g_pointer_visible = false;
+bool g_compositor = false;
 
 // Text cursor (underline under the next character cell).
 bool g_text_cursor_visible = false;
@@ -527,6 +528,10 @@ void pointer_show() {
     g_pointer_visible = true;
 }
 
+void pointer_warp(i32 x, i32 y) {
+    pointer_move(x - g_pointer_x, y - g_pointer_y);
+}
+
 void pointer_move(i32 dx, i32 dy) {
     if (!g_buffer) {
         return;
@@ -549,8 +554,61 @@ void pointer_move(i32 dx, i32 dy) {
     if (g_pointer_y > max_y) {
         g_pointer_y = max_y;
     }
-    if (was_visible) {
+    // The desktop compositor draws the pointer into its back buffer and
+    // presents it itself, so the physical framebuffer is left untouched.
+    if (was_visible && !g_compositor) {
         pointer_show();
+    }
+}
+
+void set_compositor(bool enabled) {
+    if (enabled == g_compositor) {
+        return;
+    }
+    if (enabled) {
+        pointer_hide();
+        g_compositor = true;
+    } else {
+        g_compositor = false;
+        pointer_show();
+    }
+}
+
+bool compositor() {
+    return g_compositor;
+}
+
+u32 pointer_width() {
+    return static_cast<u32>(kPointerWidth);
+}
+
+u32 pointer_height() {
+    return static_cast<u32>(kPointerHeight);
+}
+
+void pointer_draw(u32* pixels, u32 stride, u32 width, u32 height) {
+    if (!pixels) {
+        return;
+    }
+    for (i32 row = 0; row < kPointerHeight; ++row) {
+        const i32 y = g_pointer_y + row;
+        if (y < 0 || static_cast<u32>(y) >= height) {
+            continue;
+        }
+        const char* shape = kPointerShape[row];
+        u32* line = pixels + static_cast<u32>(y) * stride;
+        for (i32 col = 0; col < kPointerWidth; ++col) {
+            const i32 x = g_pointer_x + col;
+            if (x < 0 || static_cast<u32>(x) >= width) {
+                continue;
+            }
+            const char pixel = shape[col];
+            if (pixel == 'X') {
+                line[x] = 0xFFFFFF;
+            } else if (pixel == '#') {
+                line[x] = 0x000000;
+            }
+        }
     }
 }
 

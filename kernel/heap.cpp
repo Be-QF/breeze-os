@@ -63,10 +63,19 @@ u32 pick_size(u32 base, u32 wanted) {
 
 }  // namespace
 
+extern "C" u8 __bss_end[];
+
 namespace heap {
 
 bool init() {
+    // The kernel BSS holds the compositor back buffer and wallpaper cache, so
+    // place the heap after it instead of at a fixed 2 MiB (which would overlap).
     u32 base = kDefaultBase;
+    const u32 bss_end = reinterpret_cast<u32>(&__bss_end[0]);
+    const u32 after_bss = (bss_end + 0xFFFFu) & ~0xFFFFu;
+    if (after_bss > base) {
+        base = after_bss;
+    }
     u32 size = kDefaultSize;
 
     if (!range_usable(base, size)) {

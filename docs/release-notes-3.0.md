@@ -1,0 +1,77 @@
+# Breeze OS 3.0 发布说明
+
+发布日期：2026-11-29
+
+Breeze OS 3.0 是一个完全用 C++ 编写的 32 位 x86 微型操作系统：自带 16 位引导扇区，不依赖 GRUB 或 Linux，构建后直接产出可启动 ISO 光盘镜像，并附带 VMware 虚拟机封装。
+
+## 2.0 新增：Windows 95 风格桌面
+
+- **桌面**：经典青色背景与 7 个程序图标（My Computer / Notepad / Paintbrush /
+  Clock / Calculator / System Info / Terminal）。
+- **任务栏**：开始按钮、窗口切换按钮、实时时钟；窗口可最小化并在任务栏恢复。
+- **开始菜单**：左侧 "Breeze 95" 竖排横幅 + 7 个菜单项（含 Shut Down 退出桌面）。
+- **窗口管理器**：3D 立体边框、渐变标题栏、关闭 / 最小化按钮、Z 序切换、
+  标题栏拖动、层叠窗口。
+- **内置应用**：时钟（指针 + 数字）、记事本（键盘输入与光标）、画图（鼠标拖拽作画）、
+  计算器（四则运算）、系统信息、终端、我的电脑。
+- **输入**：PS/2 鼠标点击 / 拖动 / 作画，键盘 `F1`–`F6` 快捷键，`Esc` 返回命令行。
+- **命令行**：`ui` 进入桌面，`windump` 打印窗口管理器状态。
+
+## 3.0 新增：Windows XP（Luna）风格桌面
+
+- **Luna 主题**：蓝色渐变标题栏、圆角窗口、红色关闭按钮与蓝色任务栏。
+- **Bliss 壁纸**：程序化生成的蓝天 + 绿色山丘桌面（缓存后每帧快速合成）。
+- **XP 任务栏**：绿色开始按钮（四色徽标）、窗口按钮、通知区域时钟。
+- **XP 开始菜单**：两栏布局（左：程序列表；右：我的文档 / 我的电脑 / 控制面板 /
+  关闭计算机），蓝色页眉与页脚。
+- **默认进入桌面**：开机直接进入图形桌面，`Esc` 返回命令行，`ui` 可再次进入。
+- **渲染优化**：脏标记 + 30fps 上限的合成器重绘，指针移动与时钟秒针按需刷新。
+## 亮点
+
+- **自研引导链**：2048 字节 stage 1 负责 E820 内存探测、从 CD 读取内核（INT 13h/AH=42h）、打开 A20 并切换到 32 位保护模式；随后在 0x100000 以 freestanding C++20 运行。
+- **VBE 图形**：自动协商 32/24 bpp 线性帧缓冲（QEMU 800x600x32、VMware 1280x960x32），失败时回退 VGA 文本模式。
+- **位图字体终端**：8x16 点阵字体、16 色调色板、滚动与文本光标，帧缓冲与 COM1 串口同步输出，便于自动化测试。
+- **BMP 图片渲染**：内置 24/32 bpp BMP 解码器，`logo` 命令把内嵌启动图放大 2 倍居中显示。
+- **PS/2 鼠标**：i8042 + IRQ12 三字节数据流，软件指针保存/恢复背景像素，`mode` 可查看坐标。
+- **内存管理**：4 MiB 大页恒等映射（PSE）、first-fit 内核堆、16 槽 RAM 文件系统。
+- **ACPI 关机**：解析 RSDP/RSDT/FADT/DSDT 的 `_S5` 参数，`poweroff` 让实机/虚拟机真正断电。
+- **可测试交付**：`test.ps1` 通过 QEMU 监视器注入键盘与鼠标，完成 24 项断言并验证关机；`package.ps1` 产出 VMware 便携 ZIP。
+
+## 内置命令（23 条）
+
+`help about banner logo mode clear echo ls cat write touch rm sysinfo mem uptime ticks cpuid time sleep beep reboot poweroff halt`
+
+## 系统要求
+
+- 任何支持 **BIOS/CSM 光盘启动** 的 PC 或虚拟机（UEFI-only 需开启 CSM）。
+- 内存建议 64 MB 以上；QEMU/VMware 使用 128 MB 即可。
+- 虚拟机固件类型必须设为 **BIOS**。
+
+## 运行方式
+
+```powershell
+# QEMU 窗口
+powershell -ExecutionPolicy Bypass -File scripts\run.ps1
+
+# 自动化测试
+powershell -ExecutionPolicy Bypass -File scripts\test.ps1
+
+# VMware（双击 vmware\Breeze-OS.vmx 或）
+powershell -ExecutionPolicy Bypass -File scripts\vmware.ps1
+```
+
+## 已知限制
+
+- 仅 BIOS 引导，未实现 UEFI 引导项。
+- 分页为 4 MiB 大页恒等映射，无按页权限隔离与进程地址空间。
+- 单任务、无调度器与用户态；RAMFS 仅存在于内存。
+- 鼠标仅支持 PS/2 设备；键盘仅支持 scancode set 1。
+- 图形界面目前是图形终端 + 图片渲染，窗口系统与内置 GUI 应用尚未实现（规划中）。
+
+## 校验
+
+发布目录中的 `SHA256SUMS.txt` 记录 ISO、VMware 包与文档的 SHA-256，可用以下命令核对：
+
+```powershell
+Get-FileHash .\Breeze-OS-3.0.iso -Algorithm SHA256
+```

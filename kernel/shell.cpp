@@ -3,6 +3,7 @@
 #include "acpi.h"
 #include "console.h"
 #include "cpu.h"
+#include "desktop.h"
 #include "fb.h"
 #include "heap.h"
 #include "io.h"
@@ -23,7 +24,7 @@ namespace {
 
 constexpr usize kLineLength = 128;
 constexpr u32 kHistorySize = 16;
-constexpr const char* kVersion = "1.0";
+constexpr const char* kVersion = "3.0";
 
 struct Command {
     const char* name;
@@ -36,6 +37,8 @@ void cmd_about(char* args);
 void cmd_banner(char* args);
 void cmd_logo(char* args);
 void cmd_mode(char* args);
+void cmd_ui(char* args);
+void cmd_windump(char* args);
 void cmd_clear(char* args);
 void cmd_echo(char* args);
 void cmd_ls(char* args);
@@ -61,6 +64,8 @@ const Command kCommands[] = {
     {"banner", "print the boot logo", cmd_banner},
     {"logo", "draw the bitmap splash on screen", cmd_logo},
     {"mode", "framebuffer and pointer status", cmd_mode},
+    {"ui", "enter the Breeze 95 desktop", cmd_ui},
+    {"windump", "dump window manager state", cmd_windump},
     {"clear", "clear the screen", cmd_clear},
     {"echo", "print the arguments", cmd_echo},
     {"ls", "list files in the RAM filesystem", cmd_ls},
@@ -604,6 +609,19 @@ void cmd_sleep(char* args) {
 void cmd_beep(char*) {
     console::printf("beep\n");
     beep(880, 120);
+}
+
+void cmd_ui(char*) {
+    if (!desktop::available()) {
+        console::printf("ui: no framebuffer available\n");
+        return;
+    }
+    desktop::run();
+    console::clear();
+}
+
+void cmd_windump(char*) {
+    desktop::debug_dump();
 }
 
 void cmd_reboot(char*) {

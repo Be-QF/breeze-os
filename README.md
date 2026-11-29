@@ -1,12 +1,12 @@
-# Breeze OS 1.0
+# Breeze OS 3.0
 
-**一个用 C++ 编写的微型 x86 操作系统**（1.0 正式版）：自带 16 位引导扇区，不用 GRUB，`scripts/build.ps1` 一条命令编译内核并打包成可启动的 ISO 光盘镜像，可在 VSCode 里构建、运行、调试和自动化测试。
+**一个用 C++ 编写的微型 x86 操作系统**（3.0：Windows XP 风格桌面）：自带 16 位引导扇区，不用 GRUB，`scripts/build.ps1` 一条命令编译内核并打包成可启动的 ISO 光盘镜像，可在 VSCode 里构建、运行、调试和自动化测试。
 
 ![Breeze OS 运行截图](docs/screenshot.png)
 
 | 项目 | 说明 |
 | --- | --- |
-| 版本 | 1.0 |
+| 版本 | 3.0（Windows XP / Luna 风格桌面） |
 | 内核 | freestanding C++20，32 位保护模式，无标准库（约 300 KB，含内嵌位图） |
 | 显示 | VBE 线性帧缓冲（QEMU 800x600x32 / VMware 1280x960x32）+ 8x16 位图字体 |
 | 输入 | PS/2 键盘 + PS/2 鼠标（IRQ12）+ 软件鼠标指针 |
@@ -15,7 +15,9 @@
 | 镜像 | ISO 9660 + El Torito，`dist/breeze.iso`（约 352 KB） |
 | 运行 | QEMU、VMware Workstation（BIOS 固件），或任何支持 BIOS(CSM) 光盘启动的虚拟机/真机 |
 
-![BMP 图片渲染与鼠标指针](docs/logo.png)
+![Breeze OS XP 桌面](docs/desktop.png)
+
+![开始菜单](docs/start-menu.png)
 
 ---
 
@@ -25,8 +27,8 @@
 
 | 文件 | 说明 |
 | --- | --- |
-| `Breeze-OS-1.0.iso` | 可启动光盘镜像（ISO 9660 + El Torito） |
-| `Breeze-OS-1.0-vmware.zip` | VMware 便携包（ISO + vmx + 中文说明） |
+| `Breeze-OS-3.0.iso` | 可启动光盘镜像（ISO 9660 + El Torito） |
+| `Breeze-OS-3.0-vmware.zip` | VMware 便携包（ISO + vmx + 中文说明） |
 | `RELEASE-NOTES.md` | 发布说明与已知限制 |
 | `README.md` | 本文档 |
 | `SHA256SUMS.txt` | 上述文件的 SHA-256 校验和 |
@@ -55,6 +57,28 @@ powershell -ExecutionPolicy Bypass -File scripts\publish.ps1
 ```text
 https://github.com/<账号>/breeze-os/releases/tag/v1.0
 ```
+
+## 0. Windows XP（Luna）风格桌面
+
+开机直接进入图形桌面；按 `Esc` 返回命令行，输入 `ui` 可再次进入。
+
+| 能力 | 说明 |
+| --- | --- |
+| 桌面 | 程序化 Bliss 壁纸（蓝天 + 绿色山丘）、7 个程序图标 |
+| 任务栏 | 绿色开始按钮（四色徽标）、窗口切换按钮、通知区域实时时钟 |
+| 开始菜单 | XP 两栏布局：左程序列表 / 右常用位置，蓝色页眉页脚 |
+| 窗口 | Luna 圆角边框、渐变标题栏、最小化 / 关闭、Z 序、标题栏拖动 |
+| 快捷键 | `F1` 记事本、`F2` 画图、`F3` 时钟、`F4` 计算器、`F5` 系统信息、`F6` 终端 |
+| 应用 | 时钟、记事本（键盘输入）、画图（鼠标作画）、计算器、系统信息、终端、我的电脑 |
+
+![记事本](docs/notepad.png)
+
+![画图](docs/paint.png)
+
+窗口系统由 `kernel/desktop.cpp` 实现（合成器 + 窗口管理 + 任务栏 + 开始菜单），
+`kernel/apps.cpp` 实现各应用的内容绘制与输入处理，`kernel/draw.cpp` 提供离屏
+双缓冲绘制原语（矩形、线、文字、3D 凹凸边、指针合成），`kernel/font8x16.h`
+提供位图字体。`windump` 命令可打印当前窗口管理器状态。
 
 ## 1. 环境要求
 
@@ -166,7 +190,7 @@ powershell -ExecutionPolicy Bypass -File scripts\vmware.ps1 -Stop
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\package.ps1
-# -> dist\Breeze-OS-1.0-vmware.zip
+# -> dist\Breeze-OS-3.0-vmware.zip
 ```
 
 包内结构：
@@ -218,7 +242,7 @@ breeze-os/
 ├─ docs/                运行截图、VMware 快速说明
 ├─ build/               中间产物（git 忽略）
 ├─ dist/breeze.iso      最终镜像
-└─ dist/Breeze-OS-1.0-vmware.zip  VMware 便携包（packaging 脚本生成）
+└─ dist/Breeze-OS-3.0-vmware.zip  VMware 便携包（packaging 脚本生成）
 ```
 
 ## 6. 启动流程
@@ -286,6 +310,8 @@ C++ 内核 entry.S → kmain()
 | `banner` | 只打印 logo |
 | `logo` | 在帧缓冲上绘制内嵌 BMP 启动图（按任意键返回） |
 | `mode` | 显示分辨率 / pitch / 帧缓冲地址 / 光标坐标 |
+| `ui` | 进入 Windows 95 风格图形桌面 |
+| `windump` | 打印窗口管理器状态 |
 | `clear` | 清屏 |
 | `echo <text>` | 回显参数 |
 | `ls` | 列出 RAM 文件系统中的文件 |
@@ -353,6 +379,21 @@ heap::free(block);
 **改镜像大小/新增文件**：在 `tools/mkiso.py` 的 `build()` 里按 `*_lba` 变量分配扇区，并在根目录记录中登记；`verify()` 会兜底校验。
 
 ## 11. 版本记录
+
+### 3.0
+
+- 桌面升级为 **Windows XP（Luna）风格**：蓝色渐变标题栏、圆角窗口、XP 任务栏与两栏开始菜单。
+- 程序化 Bliss 壁纸；开机默认进入图形桌面（`Esc` 返回命令行，`ui` 再次进入）。
+- 合成器加入脏标记与 30fps 上限，指针/时钟按需重绘；内核堆移到 BSS 之后避免与光标缓冲重叠。
+
+### 2.0
+
+- 新增 **Windows 95 风格桌面**：青色桌面与图标、任务栏（开始按钮 / 窗口按钮 / 时钟）、开始菜单。
+- 新增**窗口管理器**：3D 边框、渐变标题栏、关闭 / 最小化、Z 序、标题栏拖动。
+- 新增**离屏双缓冲合成器**（`draw.cpp`）：矩形、直线、文字、凹凸边框与软件指针合成。
+- 新增**内置应用**：时钟、记事本、画图、计算器、系统信息、终端、我的电脑。
+- 新增 `ui` / `windump` 命令与 `F1`–`F6` 快捷键；`Esc` 返回命令行。
+- `test.ps1` 扩展为 28 项断言，覆盖进入桌面、打开应用与退出桌面。
 
 ### 1.0
 

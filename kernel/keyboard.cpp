@@ -146,6 +146,10 @@ void handle() {
         case 0x01:
             push(KeyEscape);
             return;
+        case 0x3B: case 0x3C: case 0x3D: case 0x3E: case 0x3F:
+        case 0x40: case 0x41: case 0x42: case 0x43: case 0x44:
+            push(static_cast<u16>(KeyF1 + (scancode - 0x3B)));
+            return;
         default:
             break;
     }
