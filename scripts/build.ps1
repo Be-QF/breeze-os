@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 <#
     Build the Breeze OS bootable ISO.
 
@@ -152,7 +152,7 @@ foreach ($source in $sources) {
 }
 
 Write-Step 'assembling arch/x86'
-foreach ($asm in @('entry.S', 'isr.S', 'gdt_flush.S')) {
+foreach ($asm in @('entry.S', 'isr.S', 'gdt_flush.S', 'compat.S')) {
     $source = Join-Path $ArchDir $asm
     $object = Join-Path $ObjDir ($asm -replace '\.S$', '.o')
     Write-Host "    asm  $asm"
@@ -166,6 +166,35 @@ $bootBinary = Join-Path $BuildDir 'boot.bin'
 
 Write-Host '    asm  boot.asm'
 Invoke-Tool $toolchain.Cc (@('--target=i686-unknown-elf', '-x', 'assembler', '-c', (Join-Path $ArchDir 'boot.asm'), '-o', $bootObject))
+
+
+Write-Step 'building compatible programs'
+$programDir = Join-Path $BuildDir 'programs'
+New-Item -ItemType Directory -Force -Path $programDir | Out-Null
+$programSources = @(
+    @{ Name = 'hello'; Source = 'hello.c' },
+    @{ Name = 'demo'; Source = 'demo.c' }
+)
+foreach ($program in $programSources) {
+    $source = Join-Path $Root ('tools\programs\' + $program.Source)
+    $output = Join-Path $programDir ($program.Name + '.elf')
+    Write-Host "    prog $($program.Name).elf"
+    Invoke-Tool $toolchain.Cc @(
+        '--target=i686-unknown-elf', '-ffreestanding', '-nostdlib', '-fno-builtin',
+        '-fno-pic', '-O1', '-Wl,-T,' + (Join-Path $Root 'tools\programs\program.ld'),
+        '-o', $output, $source
+    )
+    $object = Join-Path $programDir ($program.Name + '_elf.o')
+    Push-Location $programDir
+    try {
+        Invoke-Tool $toolchain.Objcopy @('-I', 'binary', '-O', 'elf32-i386', '-B', 'i386',
+            ($program.Name + '.elf'), ($program.Name + '_elf.o'))
+    }
+    finally {
+        Pop-Location
+    }
+    $objects.Add($object)
+}
 
 Write-Step 'embedding assets'
 $logoAsset = Join-Path $Root 'assets\breeze.bmp'
@@ -258,3 +287,4 @@ Write-Host ("  kernel.bin : {0} bytes" -f $kernelSize)
 Write-Host ("  boot.bin   : {0} bytes" -f $bootSize)
 Write-Host ("  ISO        : {0} ({1:N0} bytes)" -f $IsoPath, $isoSize)
 Write-Host '  run it     : powershell -ExecutionPolicy Bypass -File scripts/run.ps1'
+

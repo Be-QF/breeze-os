@@ -15,6 +15,7 @@ enum AppId : u32 {
     AppCalculator,
     AppSysinfo,
     AppTerminal,
+    AppBrowser,
     AppCount,
 };
 

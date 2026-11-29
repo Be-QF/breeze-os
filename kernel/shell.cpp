@@ -4,6 +4,7 @@
 #include "console.h"
 #include "cpu.h"
 #include "desktop.h"
+#include "elf.h"
 #include "fb.h"
 #include "heap.h"
 #include "io.h"
@@ -24,7 +25,7 @@ namespace {
 
 constexpr usize kLineLength = 128;
 constexpr u32 kHistorySize = 16;
-constexpr const char* kVersion = "3.0";
+constexpr const char* kVersion = "3.5";
 
 struct Command {
     const char* name;
@@ -36,7 +37,54 @@ void cmd_help(char* args);
 void cmd_about(char* args);
 void cmd_banner(char* args);
 void cmd_logo(char* args);
+
+extern "C" {
+extern const u8 _binary_hello_elf_start[];
+extern const u8 _binary_hello_elf_end[];
+extern const u8 _binary_demo_elf_start[];
+extern const u8 _binary_demo_elf_end[];
+}
+
+void cmd_progs(char*) {
+    console::printf("bundled ELF32 programs:\n");
+    console::printf("  hello  writes a greeting through int 0x80\n");
+    console::printf("  demo   prints an ASCII banner and timer ticks\n");
+}
+
+void cmd_run(char* args) {
+    while (*args == ' ') {
+        ++args;
+    }
+    if (*args == '\0') {
+        console::printf("usage: run <hello|demo>\n");
+        return;
+    }
+    const u8* data = nullptr;
+    u32 size = 0;
+    const char* name = "";
+    if (str::equals(args, "hello")) {
+        data = _binary_hello_elf_start;
+        size = static_cast<u32>(_binary_hello_elf_end - _binary_hello_elf_start);
+        name = "hello";
+    } else if (str::equals(args, "demo")) {
+        data = _binary_demo_elf_start;
+        size = static_cast<u32>(_binary_demo_elf_end - _binary_demo_elf_start);
+        name = "demo";
+    } else {
+        console::printf("unknown program: %s (try 'progs')\n", args);
+        return;
+    }
+    console::printf("[compat] loading %s.elf (%u bytes)\n", name, size);
+    if (!elf::run(data, size)) {
+        console::printf("[compat] load failed: not a supported ELF32 executable\n");
+        return;
+    }
+    console::printf("[compat] %s exited with code %u\n", name, elf::last_exit_code());
+}
+
 void cmd_mode(char* args);
+void cmd_run(char* args);
+void cmd_progs(char* args);
 void cmd_ui(char* args);
 void cmd_windump(char* args);
 void cmd_clear(char* args);
@@ -64,6 +112,8 @@ const Command kCommands[] = {
     {"banner", "print the boot logo", cmd_banner},
     {"logo", "draw the bitmap splash on screen", cmd_logo},
     {"mode", "framebuffer and pointer status", cmd_mode},
+    {"run", "run a compatible ELF32 program (hello, demo)", cmd_run},
+    {"progs", "list bundled compatible programs", cmd_progs},
     {"ui", "enter the Breeze 95 desktop", cmd_ui},
     {"windump", "dump window manager state", cmd_windump},
     {"clear", "clear the screen", cmd_clear},

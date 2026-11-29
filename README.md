@@ -1,12 +1,12 @@
-# Breeze OS 3.0
+# Breeze OS 3.5
 
-**一个用 C++ 编写的微型 x86 操作系统**（3.0：Windows XP 风格桌面）：自带 16 位引导扇区，不用 GRUB，`scripts/build.ps1` 一条命令编译内核并打包成可启动的 ISO 光盘镜像，可在 VSCode 里构建、运行、调试和自动化测试。
+**一个用 C++ 编写的微型 x86 操作系统**（3.5：软件兼容层 + Breeze 浏览器）：自带 16 位引导扇区，不用 GRUB，`scripts/build.ps1` 一条命令编译内核并打包成可启动的 ISO 光盘镜像，可在 VSCode 里构建、运行、调试和自动化测试。
 
 ![Breeze OS 运行截图](docs/screenshot.png)
 
 | 项目 | 说明 |
 | --- | --- |
-| 版本 | 3.0（Windows XP / Luna 风格桌面） |
+| 版本 | 3.5（软件兼容层 + Breeze 浏览器 + XP 桌面） |
 | 内核 | freestanding C++20，32 位保护模式，无标准库（约 300 KB，含内嵌位图） |
 | 显示 | VBE 线性帧缓冲（QEMU 800x600x32 / VMware 1280x960x32）+ 8x16 位图字体 |
 | 输入 | PS/2 键盘 + PS/2 鼠标（IRQ12）+ 软件鼠标指针 |
@@ -27,8 +27,8 @@
 
 | 文件 | 说明 |
 | --- | --- |
-| `Breeze-OS-3.0.iso` | 可启动光盘镜像（ISO 9660 + El Torito） |
-| `Breeze-OS-3.0-vmware.zip` | VMware 便携包（ISO + vmx + 中文说明） |
+| `Breeze-OS-3.5.iso` | 可启动光盘镜像（ISO 9660 + El Torito） |
+| `Breeze-OS-3.5-vmware.zip` | VMware 便携包（ISO + vmx + 中文说明） |
 | `RELEASE-NOTES.md` | 发布说明与已知限制 |
 | `README.md` | 本文档 |
 | `SHA256SUMS.txt` | 上述文件的 SHA-256 校验和 |
@@ -83,6 +83,50 @@ https://github.com/<账号>/breeze-os/releases/tag/v3.0
 `kernel/apps.cpp` 实现各应用的内容绘制与输入处理，`kernel/draw.cpp` 提供离屏
 双缓冲绘制原语（矩形、线、文字、3D 凹凸边、指针合成），`kernel/font8x16.h`
 提供位图字体。`windump` 命令可打印当前窗口管理器状态。
+
+## 0.5 软件兼容层与 Breeze 浏览器
+
+### 软件兼容：运行外部编译的程序
+
+内核内置 **ELF32 加载器**，可以加载并运行用 clang 交叉编译的静态可执行文件
+（链接地址 32 MiB，`int 0x80` 系统调用）。系统调用表：
+
+| 调用号 | 功能 | 参数 |
+| --- | --- | --- |
+| 1 | `write(buffer, length)` | 输出到屏幕与 COM1 |
+| 2 | `exit(code)` | 结束程序并返回 shell |
+| 3 | `clear()` | 清屏 |
+| 4 | `ticks()` | 返回 PIT 计时（100 Hz） |
+
+```text
+breeze> progs
+breeze> run hello
+[compat] loading hello.elf (4956 bytes)
+[hello] Hello from an ELF program running on Breeze OS!
+[compat] hello exited with code 0
+breeze> run demo
+```
+
+![兼容层运行结果](docs/compat.png)
+
+示例程序源码在 `tools/programs/`（`hello.c`、`demo.c`），由 `scripts/build.ps1`
+自动交叉编译并作为资源嵌入内核。
+
+### Breeze 浏览器
+
+`F7` 或开始菜单打开。渲染本地 Breeze Markup 页面（`#` 标题、`##` 小标题、
+`*` 列表、`!` 分隔线、`@url|文字` 链接），带地址栏与 Back / Fwd / Home 导航。
+
+| 页面 | 内容 |
+| --- | --- |
+| `breeze://home` | 浏览器首页与链接 |
+| `breeze://about` | 系统信息 |
+| `breeze://programs` | 内置 ELF 程序说明 |
+| `breeze://compat` | 兼容层与系统调用说明 |
+
+![Breeze 浏览器](docs/browser.png)
+
+![浏览器导航](docs/browser-nav.png)
 
 ## 1. 环境要求
 
@@ -194,7 +238,7 @@ powershell -ExecutionPolicy Bypass -File scripts\vmware.ps1 -Stop
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\package.ps1
-# -> dist\Breeze-OS-3.0-vmware.zip
+# -> dist\Breeze-OS-3.5-vmware.zip
 ```
 
 包内结构：
@@ -246,7 +290,7 @@ breeze-os/
 ├─ docs/                运行截图、VMware 快速说明
 ├─ build/               中间产物（git 忽略）
 ├─ dist/breeze.iso      最终镜像
-└─ dist/Breeze-OS-3.0-vmware.zip  VMware 便携包（packaging 脚本生成）
+└─ dist/Breeze-OS-3.5-vmware.zip  VMware 便携包（packaging 脚本生成）
 ```
 
 ## 6. 启动流程
@@ -314,7 +358,9 @@ C++ 内核 entry.S → kmain()
 | `banner` | 只打印 logo |
 | `logo` | 在帧缓冲上绘制内嵌 BMP 启动图（按任意键返回） |
 | `mode` | 显示分辨率 / pitch / 帧缓冲地址 / 光标坐标 |
-| `ui` | 进入 Windows 95 风格图形桌面 |
+| `ui` | 进入图形桌面 |
+| `progs` | 列出内置 ELF32 程序 |
+| `run <名称>` | 运行兼容程序（hello / demo） |
 | `windump` | 打印窗口管理器状态 |
 | `clear` | 清屏 |
 | `echo <text>` | 回显参数 |
@@ -383,6 +429,12 @@ heap::free(block);
 **改镜像大小/新增文件**：在 `tools/mkiso.py` 的 `build()` 里按 `*_lba` 变量分配扇区，并在根目录记录中登记；`verify()` 会兜底校验。
 
 ## 11. 版本记录
+
+### 3.5
+
+- 新增 **软件兼容层**：ELF32 加载器 + `int 0x80` 系统调用（write/exit/clear/ticks）。
+- 新增示例程序 `hello.elf`、`demo.elf`，`progs` / `run` 命令，构建脚本自动交叉编译。
+- 新增 **Breeze 浏览器**：Breeze Markup 渲染、地址栏、Back/Fwd/Home、可点击链接（`F7`）。
 
 ### 3.0
 

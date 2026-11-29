@@ -66,6 +66,7 @@ isr_\num:
     ISR_NOERR 45
     ISR_NOERR 46
     ISR_NOERR 47
+    ISR_NOERR 128
 
 isr_common:
     pushal

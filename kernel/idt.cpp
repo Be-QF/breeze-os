@@ -5,6 +5,7 @@
 #include "keyboard.h"
 #include "mouse.h"
 #include "pic.h"
+#include "syscall.h"
 #include "timer.h"
 
 namespace {
@@ -91,10 +92,15 @@ void set_gate(u8 vector, u32 handler, u8 flags) {
 }
 
 extern "C" u32 isr_stub_table[48];
+extern "C" void isr_128();
 
 }  // namespace
 
 extern "C" void isr_dispatch(Registers* regs) {
+    if (regs->int_no == 0x80) {
+        syscall::dispatch(regs);
+        return;
+    }
     if (regs->int_no < 32) {
         console::printf("\n");
         console::printf("[PANIC] CPU exception %u: %s\n", regs->int_no,
@@ -134,6 +140,8 @@ void init() {
     for (u32 i = 0; i < 48; ++i) {
         set_gate(static_cast<u8>(i), isr_stub_table[i], 0x8E);
     }
+    // Compatibility layer: int 0x80 system calls.
+    set_gate(0x80, reinterpret_cast<u32>(&isr_128), 0x8E);
     g_pointer.limit = static_cast<u16>(sizeof(g_idt) - 1);
     g_pointer.base = reinterpret_cast<u32>(&g_idt[0]);
     __asm__ volatile("lidt %0" : : "m"(g_pointer));

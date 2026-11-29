@@ -72,7 +72,7 @@ constexpr i32 kMenuLeftWidth = 226;
 constexpr i32 kMenuHeader = 54;
 constexpr i32 kMenuFooter = 30;
 constexpr i32 kMenuRowHeight = 24;
-constexpr i32 kMenuRows = 7;
+constexpr i32 kMenuRows = 8;
 constexpr u32 kBackMaxWidth = 1280;
 constexpr u32 kBackMaxHeight = 1024;
 
@@ -262,6 +262,10 @@ void open_window(apphost::AppId id) {
             width = 400;
             height = 230;
             break;
+        case apphost::AppBrowser:
+            width = 520;
+            height = 380;
+            break;
         default:
             break;
     }
@@ -419,6 +423,22 @@ void icon_sysinfo(i32 x, i32 y) {
     }
 }
 
+void icon_browser(i32 x, i32 y) {
+    // Globe: blue disc with two white latitude lines.
+    for (i32 row = 0; row < 22; ++row) {
+        const i32 dy = row - 11;
+        const i32 reach = 11 * 11 - dy * dy;
+        i32 span = 0;
+        while ((span + 1) * (span + 1) <= reach) {
+            ++span;
+        }
+        fill_rect(x + 16 - span, y + 2 + row, span * 2 + 1, 1, 0x2A6BE0);
+    }
+    fill_rect(x + 4, y + 9, 25, 2, 0xFFFFFF);
+    fill_rect(x + 4, y + 15, 25, 2, 0xFFFFFF);
+    fill_rect(x + 15, y + 2, 2, 22, 0xFFFFFF);
+}
+
 void icon_terminal(i32 x, i32 y) {
     fill_rect(x + 2, y + 4, 28, 24, kFaceColor);
     bevel_raised(x + 2, y + 4, 28, 24);
@@ -436,6 +456,7 @@ void draw_icon(i32 x, i32 y, apphost::AppId id) {
         case apphost::AppCalculator: icon_calculator(x, y); break;
         case apphost::AppSysinfo: icon_sysinfo(x, y); break;
         case apphost::AppTerminal: icon_terminal(x, y); break;
+        case apphost::AppBrowser: icon_browser(x, y); break;
         default: break;
     }
 }
@@ -443,11 +464,13 @@ void draw_icon(i32 x, i32 y, apphost::AppId id) {
 const apphost::AppId kDesktopApps[] = {
     apphost::AppComputer, apphost::AppNotepad,    apphost::AppPaint, apphost::AppClock,
     apphost::AppCalculator, apphost::AppSysinfo, apphost::AppTerminal,
+    apphost::AppBrowser,
 };
 const char* const kDesktopLabels[] = {
-    "My Computer", "Notepad", "Paintbrush", "Clock", "Calculator", "System Info", "Terminal",
+    "My Computer", "Notepad", "Paintbrush", "Clock", "Calculator", "System Info",
+    "Terminal", "Browser",
 };
-constexpr i32 kDesktopIconCount = 7;
+constexpr i32 kDesktopIconCount = 8;
 
 i32 desktop_icon_y(i32 index) {
     return 10 + index * 66;
@@ -617,8 +640,9 @@ void draw_start_menu() {
     // Left column: pinned programs.
     const i32 left_x = menu.x + 6;
     const i32 left_w = kMenuLeftWidth - 10;
-    const char* left_items[kMenuRows] = {"Notepad",  "Paintbrush",  "Clock", "Calculator",
-                                         "System Info", "Terminal", "My Computer"};
+    const char* left_items[kMenuRows] = {"Notepad",  "Paintbrush", "Clock", "Calculator",
+                                         "System Info", "Terminal", "Breeze Browser",
+                                         "My Computer"};
     const i32 pointer_x = fb::pointer_x();
     const i32 pointer_y = fb::pointer_y();
     for (i32 i = 0; i < kMenuRows; ++i) {
@@ -727,7 +751,8 @@ void menu_action(i32 column, i32 index) {
             case 3: open_window(apphost::AppCalculator); break;
             case 4: open_window(apphost::AppSysinfo); break;
             case 5: open_window(apphost::AppTerminal); break;
-            case 6: open_window(apphost::AppComputer); break;
+            case 6: open_window(apphost::AppBrowser); break;
+            case 7: open_window(apphost::AppComputer); break;
             default: break;
         }
         return;
@@ -974,6 +999,10 @@ void handle_keyboard() {
         }
         if (key == keyboard::KeyF6) {
             open_window(apphost::AppTerminal);
+            continue;
+        }
+        if (key == keyboard::KeyF7) {
+            open_window(apphost::AppBrowser);
             continue;
         }
         if (key == keyboard::KeyF10) {

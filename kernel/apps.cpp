@@ -1,5 +1,7 @@
 #include "apps.h"
 
+#include "browser.h"
+
 #include "acpi.h"
 #include "fb.h"
 #include "heap.h"
@@ -608,6 +610,8 @@ const char* title(AppId id) {
             return "System Info";
         case AppTerminal:
             return "Terminal";
+        case AppBrowser:
+            return "Breeze Browser";
         default:
             return "Breeze";
     }
@@ -623,6 +627,9 @@ void init_state(AppId id, AppState& state) {
     }
     if (id == AppCalculator) {
         calc_reset(state);
+    }
+    if (id == AppBrowser) {
+        browser::init(*reinterpret_cast<browser::State*>(state.data));
     }
 }
 
@@ -649,6 +656,12 @@ void paint(const Window& window) {
         case AppTerminal:
             paint_terminal(window);
             break;
+        case AppBrowser: {
+            browser::State* state = reinterpret_cast<browser::State*>(window.state->data);
+            browser::paint(window.target, window.x, window.y, window.width, window.height,
+                           *state);
+            break;
+        }
         default:
             break;
     }
@@ -659,6 +672,12 @@ void click(Window& window, i32 x, i32 y, u8 button, bool down) {
         return;
     }
     AppState& state = *window.state;
+    if (window.app == AppBrowser) {
+        browser::State* browser_state = reinterpret_cast<browser::State*>(state.data);
+        browser::click(window.x, window.y, window.width, window.height, *browser_state,
+                       window.x + x, window.y + y);
+        return;
+    }
     if (window.app == AppCalculator) {
         const i32 bottom_y = 38 + 4 * kKeyStepY;
         if (y >= bottom_y && y < bottom_y + kKeyH) {

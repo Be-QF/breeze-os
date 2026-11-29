@@ -141,6 +141,9 @@ try {
     Wait-For $serial $serialText '[gui] menu close' 8 | Out-Null
     Send-Monitor $monitor 'sendkey f1'
     Wait-For $serial $serialText '[gui] open' 8 | Out-Null
+    # Breeze Browser opens with F7.
+    Send-Monitor $monitor 'sendkey f7'
+    Wait-For $serial $serialText '[gui] open Breeze Browser' 8 | Out-Null
     Send-Monitor $monitor 'sendkey esc'
     Wait-For $serial $serialText '[gui] exit' 8 | Out-Null
     if (-not (Wait-For $serial $serialText 'breeze>' $TimeoutSeconds)) {
@@ -166,6 +169,13 @@ try {
     Send-Command $monitor 'mode'
     Wait-For $serial $serialText 'framebuffer' 6 | Out-Null
 
+    Send-Command $monitor 'progs'
+    Wait-For $serial $serialText 'bundled ELF32 programs' 6 | Out-Null
+
+    Send-Command $monitor 'run hello'
+    Wait-For $serial $serialText '[hello] Hello from an ELF program' 8 | Out-Null
+    Wait-For $serial $serialText 'exited with code 0' 8 | Out-Null
+
     Send-Command $monitor 'poweroff'
     Wait-For $serial $serialText 'Powering off' 6 | Out-Null
 
@@ -186,7 +196,7 @@ try {
     $checks = [ordered]@{
         'stage1 serial banner'  = 'Breeze: booting from CD'
         'stage1 kernel jump'    = 'Breeze: kernel loaded, entering protected mode'
-        'kernel banner'         = 'Breeze OS 3.0'
+        'kernel banner'         = 'Breeze OS 3.5'
         'gdt initialized'       = '[ ok ] GDT'
         'idt/pic initialized'   = '[ ok ] IDT + PIC'
         'pit initialized'       = '[ ok ] PIT'
@@ -211,6 +221,9 @@ try {
         'start menu closed'     = '[gui] menu close'
         'desktop opened app'    = '[gui] open'
         'desktop exited'        = '[gui] exit'
+        'browser launched'       = '[gui] open Breeze Browser'
+        'compat program list'    = 'bundled ELF32 programs'
+        'compat program ran'     = '[hello] Hello from an ELF program'
         'poweroff message'      = 'Powering off...'
     }
 
