@@ -45,11 +45,12 @@ if (-not (Test-Path $NotesPath)) {
 Copy-Item $NotesPath (Join-Path $ReleaseDir 'RELEASE-NOTES.md') -Force
 Copy-Item (Join-Path $Root 'README.md') (Join-Path $ReleaseDir 'README.md') -Force
 
+# README.md is copied for convenience but is not part of the published assets,
+# so it is not listed in SHA256SUMS.txt either.
 $artifacts = @(
     "Breeze-OS-$Version.iso",
     "Breeze-OS-$Version-vmware.zip",
-    'RELEASE-NOTES.md',
-    'README.md'
+    'RELEASE-NOTES.md'
 )
 
 $lines = foreach ($name in $artifacts) {
