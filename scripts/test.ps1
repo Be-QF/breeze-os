@@ -134,7 +134,12 @@ try {
         throw 'the desktop never started'
     }
     Start-Sleep -Milliseconds 400
-    # F10 opens the XP start menu, Esc closes it.
+    # Theme hotkeys: F9 = Windows 10, F11 = Windows 11.
+    Send-Monitor $monitor 'sendkey f9'
+    Wait-For $serial $serialText '[gui] theme win10' 8 | Out-Null
+    Send-Monitor $monitor 'sendkey f11'
+    Wait-For $serial $serialText '[gui] theme win11' 8 | Out-Null
+    # F10 opens the start menu, Esc closes it.
     Send-Monitor $monitor 'sendkey f10'
     Wait-For $serial $serialText '[gui] menu open' 8 | Out-Null
     Send-Monitor $monitor 'sendkey esc'
@@ -208,7 +213,7 @@ try {
     $checks = [ordered]@{
         'stage1 serial banner'  = 'Breeze: booting from CD'
         'stage1 kernel jump'    = 'Breeze: kernel loaded, entering protected mode'
-        'kernel banner'         = 'Breeze OS 4.0'
+        'kernel banner'         = 'Breeze OS 5.0'
         'gdt initialized'       = '[ ok ] GDT'
         'idt/pic initialized'   = '[ ok ] IDT + PIC'
         'pit initialized'       = '[ ok ] PIT'
@@ -229,6 +234,8 @@ try {
         'sysinfo command'       = 'paging : on'
         'mode command'          = 'framebuffer'
         'desktop started'       = '[gui] start'
+        'theme win10'            = '[gui] theme win10'
+        'theme win11'            = '[gui] theme win11'
         'start menu opened'     = '[gui] menu open'
         'start menu closed'     = '[gui] menu close'
         'desktop opened app'    = '[gui] open'

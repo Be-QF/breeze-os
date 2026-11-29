@@ -25,7 +25,7 @@ namespace {
 
 constexpr usize kLineLength = 128;
 constexpr u32 kHistorySize = 16;
-constexpr const char* kVersion = "4.0";
+constexpr const char* kVersion = "5.0";
 
 struct Command {
     const char* name;
@@ -43,6 +43,22 @@ extern const u8 _binary_hello_elf_start[];
 extern const u8 _binary_hello_elf_end[];
 extern const u8 _binary_demo_elf_start[];
 extern const u8 _binary_demo_elf_end[];
+}
+
+void cmd_theme(char* args) {
+    while (*args == ' ') {
+        ++args;
+    }
+    if (*args == '\0') {
+        console::printf("current theme: %s\n", desktop::theme_name());
+        console::printf("usage: theme <win7|win10|win11>\n");
+        return;
+    }
+    if (!desktop::set_theme(args)) {
+        console::printf("unknown theme: %s\n", args);
+        return;
+    }
+    console::printf("theme switched to %s\n", desktop::theme_name());
 }
 
 void cmd_progs(char*) {
@@ -84,6 +100,7 @@ void cmd_run(char* args) {
 
 void cmd_mode(char* args);
 void cmd_run(char* args);
+void cmd_theme(char* args);
 void cmd_progs(char* args);
 void cmd_ui(char* args);
 void cmd_windump(char* args);
@@ -113,6 +130,7 @@ const Command kCommands[] = {
     {"logo", "draw the bitmap splash on screen", cmd_logo},
     {"mode", "framebuffer and pointer status", cmd_mode},
     {"run", "run a compatible ELF32 program (hello, demo)", cmd_run},
+    {"theme", "switch desktop theme (win7, win10, win11)", cmd_theme},
     {"progs", "list bundled compatible programs", cmd_progs},
     {"ui", "enter the Breeze 95 desktop", cmd_ui},
     {"windump", "dump window manager state", cmd_windump},

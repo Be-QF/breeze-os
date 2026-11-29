@@ -8,6 +8,8 @@ namespace desktop {
 // Returns false when graphics are unavailable (caller falls back to text shell).
 bool run();
 bool available();
+bool set_theme(const char* name);
+const char* theme_name();
 void debug_dump();
 
 }  // namespace desktop

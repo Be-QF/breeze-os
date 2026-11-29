@@ -37,33 +37,70 @@ void gui_log(const char* message) {
     serial::write("\n");
 }
 
-// ---------------------------------------------------------------- palette --
-// ---------------------------------------------------------------- palette --
-// Windows XP "Luna" blue theme.
-// ---------------------------------------------------------------- palette --
-// Windows 7 "Aero" glass theme.
-[[maybe_unused]] constexpr u32 kDesktopColor = 0x1F3A5F;
-constexpr u32 kFaceColor = 0xF2F5F9;
-[[maybe_unused]] constexpr u32 kLightColor = 0xFFFFFF;
-[[maybe_unused]] constexpr u32 kDarkColor = 0x000000;
-constexpr u32 kTitleText = 0x16273A;
-constexpr u32 kTitleInactiveText = 0x6E7B8A;
-constexpr u32 kWindowBorder = 0x7FA6D0;
-constexpr u32 kWindowBorderInactive = 0xC3CDD8;
-constexpr u32 kTitleTop = 0xFFFFFF;
-constexpr u32 kTitleBottom = 0xC9DDF3;
-constexpr u32 kTitleTopInactive = 0xFAFCFE;
-constexpr u32 kTitleBottomInactive = 0xDFE6EE;
-constexpr u32 kTaskbarTop = 0x2B3B4D;
-constexpr u32 kTaskbarBottom = 0x101B26;
-[[maybe_unused]] constexpr u32 kStartTop = 0x3E7FB8;
-[[maybe_unused]] constexpr u32 kStartBottom = 0x0E2C4A;
-constexpr u32 kNotifyTop = 0x1B2B3B;
-constexpr u32 kNotifyBottom = 0x0D1822;
-constexpr u32 kWhite = 0xFFFFFF;
-constexpr u32 kBlack = 0x000000;
+// ---------------------------------------------------------------- themes ---
+enum class ThemeId : u32 { Win7 = 0, Win10 = 1, Win11 = 2 };
 
-// ------------------------------------------------------------- metrics -----
+enum class CaptionStyle : u32 { Glass = 0, Flat = 1 };
+enum class TaskbarStyle : u32 { Orb = 0, Win10 = 1, Win11 = 2 };
+enum class MenuStyle : u32 { Win7 = 0, Win10 = 1, Win11 = 2 };
+enum class WallpaperStyle : u32 { Aero = 0, Win10 = 1, Win11 = 2 };
+
+struct Theme {
+    const char* name;
+    ThemeId id;
+    CaptionStyle caption;
+    TaskbarStyle taskbar;
+    MenuStyle menu;
+    WallpaperStyle wallpaper;
+    i32 corner_radius;
+    u32 face;
+    u32 title_text;
+    u32 title_text_inactive;
+    u32 border_active;
+    u32 border_inactive;
+    u32 title_top;
+    u32 title_bottom;
+    u32 title_top_inactive;
+    u32 title_bottom_inactive;
+    u32 taskbar_top;
+    u32 taskbar_bottom;
+    u32 button_active;
+    u32 button_idle;
+    u32 accent;
+    u32 menu_panel;
+    u32 menu_left;
+    u32 menu_right;
+    u32 menu_header_top;
+    u32 menu_header_bottom;
+    u32 menu_text;
+};
+
+const Theme kThemes[3] = {
+    {"win7", ThemeId::Win7, CaptionStyle::Glass, TaskbarStyle::Orb, MenuStyle::Win7,
+     WallpaperStyle::Aero, 9, 0xF2F5F9, 0x16273A, 0x6E7B8A, 0x7FA6D0, 0xC3CDD8,
+     0xFFFFFF, 0xC9DDF3, 0xFAFCFE, 0xDFE6EE, 0x2B3B4D, 0x101B26, 0x5A88BC, 0x2E4A66,
+     0x3A93FF, 0xFFFFFF, 0xFFFFFF, 0xEDF3FA, 0xFDFEFF, 0xE1EDF9, 0x16273A},
+    {"win10", ThemeId::Win10, CaptionStyle::Flat, TaskbarStyle::Win10, MenuStyle::Win10,
+     WallpaperStyle::Win10, 2, 0xFFFFFF, 0x000000, 0x808080, 0xCCCCCC, 0xD0D0D0,
+     0xFFFFFF, 0xFFFFFF, 0xF6F6F6, 0xF6F6F6, 0x1F1F1F, 0x1F1F1F, 0x2D5E8C, 0x333333,
+     0x0078D7, 0x2B2B2B, 0x2B2B2B, 0x333333, 0x2B2B2B, 0x2B2B2B, 0xFFFFFF},
+    {"win11", ThemeId::Win11, CaptionStyle::Glass, TaskbarStyle::Win11, MenuStyle::Win11,
+     WallpaperStyle::Win11, 8, 0xF3F3F3, 0x1B1B1B, 0x808080, 0xE5E5E5, 0xE0E0E0,
+     0xFBFBFB, 0xEFEFEF, 0xF7F7F7, 0xEDEDED, 0x202020, 0x202020, 0x2E5F8A, 0x2A2A2A,
+     0x0067C0, 0xF3F3F3, 0xF3F3F3, 0xEBEBEB, 0xF3F3F3, 0xF3F3F3, 0x1B1B1B},
+};
+
+Theme g_theme = kThemes[2];
+bool g_theme_dirty = false;
+
+void apply_theme(ThemeId id) {
+    g_theme = kThemes[static_cast<u32>(id)];
+    g_theme_dirty = true;  // repaint the cached wallpaper
+}
+
+// ---------------------------------------------------------------- palette --
+constexpr u32 kWhite = 0xFFFFFF;
+[[maybe_unused]] constexpr u32 kBlack = 0x000000;
 constexpr i32 kTitleHeight = 26;
 [[maybe_unused]] constexpr i32 kBorder = 3;
 constexpr i32 kTaskbarHeight = 40;
@@ -146,7 +183,7 @@ void draw_text_transparent(i32 x, i32 y, const char* text, u32 color) {
     fb::text_transparent(g_scratch.target, x, y, text, color);
 }
 
-void bevel_raised(i32 x, i32 y, i32 w, i32 h) {
+[[maybe_unused]] void bevel_raised(i32 x, i32 y, i32 w, i32 h) {
     fb::bevel_raised(g_scratch.target, x, y, w, h);
 }
 
@@ -304,38 +341,54 @@ bool pointer_inside(i32 x, i32 y, i32 w, i32 h) {
     return px >= x && py >= y && px < x + w && py < y + h;
 }
 
-void draw_caption_button(i32 x, i32 y, i32 w, i32 h, bool hot, u32 glyph) {
-    // Glassy Aero caption button.
+void draw_caption_button_glass(i32 x, i32 y, i32 w, i32 h, bool hot) {
     fb::rounded_rect(g_scratch.target, x, y, w, h, 4, hot ? 0x8DB4DC : 0xB9C8D8);
     fb::rounded_top_vgradient(g_scratch.target, x + 1, y + 1, w - 2, h - 2, 3,
                               hot ? 0xFFFFFF : 0xF4F8FD, hot ? 0xDCEAF9 : 0xD5E0EC);
 }
 
-void draw_glyph_minimize(i32 x, i32 y, i32 w, u32 color) {
-    fill_rect(x + w / 2 - 5, y + 9, 10, 2, color);
+void draw_flat_caption_button(i32 x, i32 y, i32 w, i32 h, bool close_hover) {
+    const bool hot = pointer_inside(x, y, w, h);
+    if (close_hover) {
+        fill_rect(x, y, w, h, hot ? 0xE81123 : 0xFFFFFF);
+    } else {
+        fill_rect(x, y, w, h, hot ? 0xE5E5E5 : 0xFFFFFF);
+    }
 }
 
-void draw_glyph_maximize(i32 x, i32 y, i32 w, u32 color) {
-    frame_rect(x + w / 2 - 5, y + 5, 10, 8, color);
-    fill_rect(x + w / 2 - 4, y + 5, 8, 1, color);
+void draw_min_glyph(i32 x, i32 y, i32 w, u32 color) {
+    fill_rect(x + w / 2 - 5, y + 10, 10, 1, color);
 }
 
-void draw_glyph_close(i32 x, i32 y, i32 w, u32 color) {
+void draw_max_glyph(i32 x, i32 y, i32 w, u32 color) {
+    frame_rect(x + w / 2 - 5, y + 6, 10, 8, color);
+    fill_rect(x + w / 2 - 4, y + 6, 8, 1, color);
+}
+
+void draw_close_glyph(i32 x, i32 y, i32 w, u32 color) {
     const i32 cx = x + w / 2;
-    const i32 cy = y + 9;
+    const i32 cy = y + 10;
     fb::line(g_scratch.target, cx - 4, cy - 4, cx + 4, cy + 4, color);
     fb::line(g_scratch.target, cx + 4, cy - 4, cx - 4, cy + 4, color);
 }
 
 void draw_window_buttons(const Window& win) {
-    const i32 by = win.y + 5;
-    const i32 bh = 18;
-    draw_caption_button(win.x + win.w - 86, by, 26, bh,
-                        pointer_inside(win.x + win.w - 86, by, 26, bh), 0);
-    draw_glyph_minimize(win.x + win.w - 86, by, 26, 0x30455C);
-    draw_caption_button(win.x + win.w - 58, by, 26, bh,
-                        pointer_inside(win.x + win.w - 58, by, 26, bh), 0);
-    draw_glyph_maximize(win.x + win.w - 58, by, 26, 0x30455C);
+    const i32 by = win.y + 3;
+    const i32 bh = kTitleHeight - 6;
+    if (g_theme.caption == CaptionStyle::Flat) {
+        const bool close_hot = pointer_inside(win.x + win.w - 46, by, 46, bh);
+        draw_flat_caption_button(win.x + win.w - 138, by, 46, bh, false);
+        draw_min_glyph(win.x + win.w - 138, by, 46, 0x303030);
+        draw_flat_caption_button(win.x + win.w - 92, by, 46, bh, false);
+        draw_max_glyph(win.x + win.w - 92, by, 46, 0x303030);
+        draw_flat_caption_button(win.x + win.w - 46, by, 46, bh, true);
+        draw_close_glyph(win.x + win.w - 46, by, 46, close_hot ? 0xFFFFFF : 0x303030);
+        return;
+    }
+    draw_caption_button_glass(win.x + win.w - 86, by, 26, bh, false);
+    draw_min_glyph(win.x + win.w - 86, by, 26, 0x30455C);
+    draw_caption_button_glass(win.x + win.w - 58, by, 26, bh, false);
+    draw_max_glyph(win.x + win.w - 58, by, 26, 0x30455C);
     if (pointer_inside(win.x + win.w - 30, by, 26, bh)) {
         fb::rounded_rect(g_scratch.target, win.x + win.w - 30, by, 26, bh, 4, 0xC75050);
         fb::rounded_top_vgradient(g_scratch.target, win.x + win.w - 29, by + 1, 24,
@@ -345,28 +398,52 @@ void draw_window_buttons(const Window& win) {
         fb::rounded_top_vgradient(g_scratch.target, win.x + win.w - 29, by + 1, 24,
                                   bh - 2, 3, 0xD98A8A, 0xB86A6A);
     }
-    draw_glyph_close(win.x + win.w - 30, by, 26, 0xFFFFFF);
+    draw_close_glyph(win.x + win.w - 30, by, 26, 0xFFFFFF);
 }
 
 void draw_window(Window& win, u32 index) {
     const bool active = (g_active == index);
-    const u32 border = active ? kWindowBorder : kWindowBorderInactive;
-    const u32 title_top = active ? kTitleTop : kTitleTopInactive;
-    const u32 title_bottom = active ? kTitleBottom : kTitleBottomInactive;
+    const u32 border = active ? g_theme.border_active : g_theme.border_inactive;
+    const i32 radius = g_theme.corner_radius;
 
-    // Aero drop shadow and outer glass frame.
-    fb::rounded_rect(g_scratch.target, win.x + 5, win.y + 6, win.w, win.h, 12, 0x50606E);
-    fb::rounded_rect(g_scratch.target, win.x - 2, win.y - 2, win.w + 4, win.h + 4, 11,
-                     border);
-    fb::rounded_rect(g_scratch.target, win.x, win.y, win.w, win.h, 9, 0xF7FAFD);
-    // Glass caption.
+    if (g_theme.caption == CaptionStyle::Flat) {
+        // Flat Windows 10 / 11 chrome: thin border, solid caption, square body.
+        fb::rounded_rect(g_scratch.target, win.x + 3, win.y + 4, win.w, win.h, 4, 0x707070);
+        fill_rect(win.x - 1, win.y - 1, win.w + 2, win.h + 2, border);
+        fill_rect(win.x, win.y, win.w, win.h, g_theme.face);
+        fill_rect(win.x, win.y, win.w, kTitleHeight,
+                  active ? g_theme.title_top : g_theme.title_top_inactive);
+        draw_text_transparent(win.x + 8, win.y + 6, apphost::title(win.app),
+                              active ? g_theme.title_text : g_theme.title_text_inactive);
+        draw_window_buttons(win);
+        const Rect client = client_rect(win);
+        fill_rect(client.x, client.y, client.w, client.h, kWhite);
+        apphost::Window app_window;
+        app_window.target = g_scratch.target;
+        app_window.x = client.x;
+        app_window.y = client.y;
+        app_window.width = client.w;
+        app_window.height = client.h;
+        app_window.app = win.app;
+        app_window.state = &win.state;
+        apphost::paint(app_window);
+        return;
+    }
+
+    // Rounded glass chrome (Windows 7 / 11).
+    fb::rounded_rect(g_scratch.target, win.x + 5, win.y + 6, win.w, win.h, radius + 3,
+                     0x50606E);
+    fb::rounded_rect(g_scratch.target, win.x - 2, win.y - 2, win.w + 4, win.h + 4,
+                     radius + 2, border);
+    fb::rounded_rect(g_scratch.target, win.x, win.y, win.w, win.h, radius, g_theme.face);
     fb::rounded_top_vgradient(g_scratch.target, win.x + 1, win.y + 1, win.w - 2,
-                              kTitleHeight, 8, title_top, title_bottom);
-    // Caption highlight line under the glass.
+                              kTitleHeight, radius - 1,
+                              active ? g_theme.title_top : g_theme.title_top_inactive,
+                              active ? g_theme.title_bottom : g_theme.title_bottom_inactive);
     fill_rect(win.x + 2, win.y + kTitleHeight, win.w - 4, 1,
               active ? 0x9FC0E2 : 0xD8E0E8);
     draw_text_transparent(win.x + 10, win.y + 6, apphost::title(win.app),
-                          active ? kTitleText : kTitleInactiveText);
+                          active ? g_theme.title_text : g_theme.title_text_inactive);
     draw_window_buttons(win);
 
     const Rect client = client_rect(win);
@@ -392,85 +469,122 @@ struct Icon {
     void (*shape)(i32 x, i32 y);
 };
 
+void icon_shadow(i32 x, i32 y, i32 w) {
+    fill_rect(x + 2, y + 31, w - 4, 2, 0x203040);
+}
+
 void icon_computer(i32 x, i32 y) {
-    fill_rect(x, y, 32, 22, kFaceColor);
-    bevel_raised(x, y, 32, 22);
-    fill_rect(x + 3, y + 3, 26, 14, 0x000080);
-    fill_rect(x + 6, y + 6, 20, 2, 0x40A0FF);
-    fill_rect(x + 9, y + 22, 14, 3, kFaceColor);
-    fill_rect(x + 5, y + 25, 22, 4, kFaceColor);
-    bevel_raised(x + 5, y + 25, 22, 4);
+    // Monitor with a blue desktop and a stand.
+    fb::rounded_rect(g_scratch.target, x + 1, y + 2, 31, 23, 3, 0xE9EEF5);
+    fb::rounded_rect(g_scratch.target, x + 2, y + 3, 29, 21, 3, 0x4A5A6A);
+    fb::rounded_top_vgradient(g_scratch.target, x + 4, y + 5, 25, 17, 2, 0x5AA8E8,
+                              0x1B4A80);
+    fill_rect(x + 6, y + 7, 21, 1, 0x9FD0F5);
+    fill_rect(x + 13, y + 25, 7, 3, 0xC8D2DC);
+    fb::rounded_rect(g_scratch.target, x + 8, y + 28, 17, 3, 2, 0xC8D2DC);
+    icon_shadow(x, y, 32);
 }
 
 void icon_notepad(i32 x, i32 y) {
-    fill_rect(x, y, 24, 30, kWhite);
-    bevel_raised(x, y, 24, 30);
-    for (i32 line = 0; line < 7; ++line) {
-        fill_rect(x + 4, y + 5 + line * 3, 16, 1, 0x000080);
+    // White page with blue rules and a red margin.
+    fb::rounded_rect(g_scratch.target, x + 5, y + 1, 23, 30, 2, 0xE0E6EE);
+    fill_rect(x + 6, y + 2, 21, 28, 0xFFFFFF);
+    fill_rect(x + 9, y + 2, 2, 28, 0xE8A0A0);
+    for (i32 line = 0; line < 6; ++line) {
+        fill_rect(x + 12, y + 6 + line * 4, 13, 1, 0x8FB4DE);
     }
-    fill_rect(x + 15, y, 9, 9, 0x808080);
+    fb::rounded_rect(g_scratch.target, x + 17, y + 22, 12, 4, 2, 0xE8B84A);
+    fb::rounded_rect(g_scratch.target, x + 26, y + 21, 4, 3, 1, 0x6B5A3A);
+    icon_shadow(x, y, 32);
 }
 
 void icon_paint(i32 x, i32 y) {
-    fill_rect(x, y + 8, 26, 14, kWhite);
-    bevel_raised(x, y + 8, 26, 14);
-    fill_rect(x + 4, y + 11, 6, 4, 0xFF0000);
-    fill_rect(x + 12, y + 11, 6, 4, 0x00C000);
-    fill_rect(x + 8, y + 17, 6, 3, 0x0000FF);
-    fill_rect(x + 16, y + 2, 4, 12, 0x804000);
-    fill_rect(x + 16, y, 4, 4, 0xFF00FF);
+    // Painter's palette with colour dots and a brush.
+    fb::rounded_rect(g_scratch.target, x + 3, y + 6, 26, 21, 10, 0xE8DFC8);
+    fb::rounded_rect(g_scratch.target, x + 4, y + 7, 24, 19, 9, 0xF5EDD8);
+    fill_rect(x + 20, y + 20, 4, 5, 0xE8DFC8);
+    const u32 dots[5] = {0xE85B4A, 0x2A6BE0, 0x7ED32B, 0xF5D800, 0x9B59D0};
+    for (i32 i = 0; i < 5; ++i) {
+        const i32 dx = 8 + (i % 3) * 7;
+        const i32 dy = 10 + (i / 3) * 7;
+        fb::rounded_rect(g_scratch.target, x + dx, y + dy, 5, 5, 3, dots[i]);
+    }
+    fb::line(g_scratch.target, x + 20, y + 4, x + 27, y + 12, 0x8A6A3A);
+    fb::line(g_scratch.target, x + 21, y + 3, x + 28, y + 11, 0xC8A870);
+    icon_shadow(x, y, 32);
 }
 
 void icon_clock(i32 x, i32 y) {
-    fill_rect(x + 2, y + 2, 28, 28, kWhite);
-    frame_rect(x + 2, y + 2, 28, 28, kBlack);
-    frame_rect(x + 3, y + 3, 26, 26, kFaceColor);
-    fill_rect(x + 15, y + 8, 2, 10, kBlack);
-    fill_rect(x + 15, y + 15, 9, 2, kBlack);
+    fb::rounded_rect(g_scratch.target, x + 4, y + 2, 25, 25, 13, 0xB8C8D8);
+    fb::rounded_rect(g_scratch.target, x + 5, y + 3, 23, 23, 12, 0xFFFFFF);
+    fb::rounded_rect(g_scratch.target, x + 15, y + 11, 2, 9, 1, 0x203040);
+    fb::rounded_rect(g_scratch.target, x + 15, y + 14, 7, 2, 1, 0x203040);
+    fb::rounded_rect(g_scratch.target, x + 15, y + 12, 3, 7, 1, 0xE85B4A);
+    fill_rect(x + 16, y + 14, 2, 2, 0x203040);
+    fill_rect(x + 10, y + 27, 12, 2, 0xB8C8D8);
+    icon_shadow(x, y, 32);
 }
 
 void icon_calculator(i32 x, i32 y) {
-    fill_rect(x + 4, y + 2, 24, 28, kFaceColor);
-    bevel_raised(x + 4, y + 2, 24, 28);
-    fill_rect(x + 7, y + 5, 18, 6, 0x00C000);
-    for (i32 r = 0; r < 3; ++r) {
-        for (i32 c = 0; c < 3; ++c) {
-            fill_rect(x + 7 + c * 6, y + 14 + r * 5, 5, 4, kFaceColor);
-            bevel_raised(x + 7 + c * 6, y + 14 + r * 5, 5, 4);
+    fb::rounded_rect(g_scratch.target, x + 5, y + 1, 23, 30, 3, 0xB8C4D2);
+    fb::rounded_rect(g_scratch.target, x + 6, y + 2, 21, 28, 2, 0xE8EEF6);
+    fill_rect(x + 8, y + 4, 17, 6, 0x2A3A4A);
+    fill_rect(x + 9, y + 5, 12, 4, 0x8FD0A8);
+    for (i32 row = 0; row < 3; ++row) {
+        for (i32 col = 0; col < 4; ++col) {
+            fb::rounded_rect(g_scratch.target, x + 8 + col * 5, y + 13 + row * 5, 4, 4, 2,
+                             0x8FA0B4);
         }
     }
+    fb::rounded_rect(g_scratch.target, x + 8, y + 28, 17, 2, 1, 0x8FA0B4);
+    icon_shadow(x, y, 32);
 }
 
 void icon_sysinfo(i32 x, i32 y) {
-    fill_rect(x + 4, y + 3, 24, 26, 0x1040A0);
-    fill_rect(x + 6, y + 6, 20, 4, kWhite);
-    for (i32 r = 0; r < 4; ++r) {
-        fill_rect(x + 7, y + 13 + r * 4, 18 - r * 2, 2, 0x40C0FF);
-    }
-}
-
-void icon_browser(i32 x, i32 y) {
-    // Globe: blue disc with two white latitude lines.
-    for (i32 row = 0; row < 22; ++row) {
-        const i32 dy = row - 11;
-        const i32 reach = 11 * 11 - dy * dy;
-        i32 span = 0;
-        while ((span + 1) * (span + 1) <= reach) {
-            ++span;
-        }
-        fill_rect(x + 16 - span, y + 2 + row, span * 2 + 1, 1, 0x2A6BE0);
-    }
-    fill_rect(x + 4, y + 9, 25, 2, 0xFFFFFF);
-    fill_rect(x + 4, y + 15, 25, 2, 0xFFFFFF);
-    fill_rect(x + 15, y + 2, 2, 22, 0xFFFFFF);
+    fb::rounded_rect(g_scratch.target, x + 3, y + 4, 26, 24, 3, 0x2E5F8A);
+    fb::rounded_top_vgradient(g_scratch.target, x + 4, y + 5, 24, 22, 2, 0x3F86C8,
+                              0x1B3A5C);
+    fb::rounded_rect(g_scratch.target, x + 15, y + 9, 3, 11, 1, 0xFFFFFF);
+    fill_rect(x + 15, y + 22, 3, 3, 0xFFFFFF);
+    fill_rect(x + 8, y + 28, 17, 3, 0x2E5F8A);
+    icon_shadow(x, y, 32);
 }
 
 void icon_terminal(i32 x, i32 y) {
-    fill_rect(x + 2, y + 4, 28, 24, kFaceColor);
-    bevel_raised(x + 2, y + 4, 28, 24);
-    fill_rect(x + 5, y + 8, 22, 16, kBlack);
-    fb::text(g_scratch.target, x + 6, y + 8, ">", 0x00FF00, kBlack);
-    fill_rect(x + 6, y + 20, 12, 2, 0x00FF00);
+    fb::rounded_rect(g_scratch.target, x + 2, y + 4, 29, 24, 3, 0x303A44);
+    fill_rect(x + 3, y + 5, 27, 22, 0x0C141C);
+    fill_rect(x + 3, y + 5, 27, 4, 0x303A44);
+    fill_rect(x + 6, y + 7, 2, 2, 0xE85B4A);
+    fill_rect(x + 10, y + 7, 2, 2, 0xF5D800);
+    fill_rect(x + 14, y + 7, 2, 2, 0x7ED32B);
+    // ">_" prompt.
+    fb::line(g_scratch.target, x + 7, y + 13, x + 11, y + 17, 0x7ED32B);
+    fb::line(g_scratch.target, x + 11, y + 17, x + 7, y + 21, 0x7ED32B);
+    fill_rect(x + 14, y + 21, 7, 2, 0x7ED32B);
+    icon_shadow(x, y, 32);
+}
+
+void icon_browser(i32 x, i32 y) {
+    fb::rounded_rect(g_scratch.target, x + 3, y + 1, 27, 27, 14, 0xB8C8D8);
+    fb::rounded_rect(g_scratch.target, x + 4, y + 2, 25, 25, 13, 0x1B4A80);
+    fb::rounded_rect(g_scratch.target, x + 5, y + 3, 23, 23, 12, 0x3F86C8);
+    for (i32 i = 0; i < 3; ++i) {
+        fill_rect(x + 5, y + 9 + i * 5, 23, 1, 0xCFE6FA);
+    }
+    fb::rounded_rect(g_scratch.target, x + 13, y + 3, 6, 23, 3, 0xCFE6FA);
+    fb::rounded_rect(g_scratch.target, x + 6, y + 4, 9, 8, 4, 0xEAF4FF);
+    fill_rect(x + 8, y + 30, 16, 2, 0xB8C8D8);
+    icon_shadow(x, y, 32);
+}
+
+[[maybe_unused]] void icon_settings(i32 x, i32 y) {
+    // Gear wheel built from a ring and eight teeth.
+    fb::rounded_rect(g_scratch.target, x + 9, y + 3, 14, 26, 7, 0x8FA0B4);
+    fb::rounded_rect(g_scratch.target, x + 3, y + 9, 26, 14, 7, 0x8FA0B4);
+    fb::rounded_rect(g_scratch.target, x + 11, y + 5, 10, 22, 5, 0xDCE6F2);
+    fb::rounded_rect(g_scratch.target, x + 5, y + 11, 22, 10, 5, 0xDCE6F2);
+    fb::rounded_rect(g_scratch.target, x + 12, y + 12, 8, 8, 4, 0x3A5A7A);
+    icon_shadow(x, y, 32);
 }
 
 void draw_icon(i32 x, i32 y, apphost::AppId id) {
@@ -508,7 +622,79 @@ bool g_wallpaper_ready = false;
 i32 g_wallpaper_w = 0;
 i32 g_wallpaper_h = 0;
 
+void build_wallpaper_win10() {
+    const i32 w = screen_width();
+    const i32 h = screen_height();
+    g_wallpaper_w = w;
+    g_wallpaper_h = h;
+    fb::DrawTarget canvas{g_wallpaper, static_cast<u32>(w), static_cast<u32>(h),
+                          static_cast<u32>(w)};
+    // Dark blue gradient with light rays from the lower centre.
+    for (i32 y = 0; y < h; ++y) {
+        const u32 color = fb::blend(0x081426, 0x1C4A78, static_cast<u32>(y * 255 / h));
+        fb::rect(canvas, 0, y, w, 1, color);
+    }
+    const i32 fx = w / 2;
+    const i32 fy = h - 10;
+    for (i32 i = -14; i <= 14; ++i) {
+        const i32 dx = i * 26;
+        const u32 alpha = static_cast<u32>(90 - (i < 0 ? -i : i) * 5);
+        const u32 color = fb::blend(0x1C4A78, 0xBFE0FF, alpha);
+        for (i32 t = 0; t < h; ++t) {
+            const i32 x = fx + dx * t / h;
+            const i32 y = fy - t;
+            if (x >= 0 && x < w && y >= 0 && y < h) {
+                fb::rect(canvas, x, y, 2, 1, color);
+            }
+        }
+    }
+    for (i32 r = 160; r > 0; r -= 6) {
+        const u32 alpha = static_cast<u32>((160 - r) * 140 / 160);
+        fb::rounded_rect(canvas, fx - r, fy - r / 2, r * 2, r, r / 2,
+                         fb::blend(0x123B5E, 0xDCF0FF, alpha));
+    }
+    g_wallpaper_ready = true;
+}
+
+void build_wallpaper_win11() {
+    const i32 w = screen_width();
+    const i32 h = screen_height();
+    g_wallpaper_w = w;
+    g_wallpaper_h = h;
+    fb::DrawTarget canvas{g_wallpaper, static_cast<u32>(w), static_cast<u32>(h),
+                          static_cast<u32>(w)};
+    for (i32 y = 0; y < h; ++y) {
+        const u32 color = fb::blend(0x14305C, 0x7FB7E8, static_cast<u32>(y * 255 / h));
+        fb::rect(canvas, 0, y, w, 1, color);
+    }
+    // Bloom: overlapping soft petals.
+    const i32 cx = w / 2;
+    const i32 cy = h / 2;
+    const i32 kPetalX[6] = {0, 866, 866, 0, -866, -866};
+    const i32 kPetalY[6] = {1000, 500, -500, -1000, -500, 500};
+    for (i32 petal = 0; petal < 6; ++petal) {
+        const i32 dx = kPetalX[petal] * (h / 5) / 1000;
+        const i32 dy = kPetalY[petal] * (h / 5) / 1000;
+        for (i32 k = 40; k > 0; k -= 3) {
+            const u32 color = fb::blend(0x2E6FA8, 0xE8F4FF,
+                                        static_cast<u32>((40 - k) * 130 / 40));
+            fb::rounded_rect(canvas, cx + dx - k * 3, cy + dy - k * 2, k * 6, k * 4, k * 2,
+                             color);
+        }
+    }
+    fb::rounded_rect(canvas, cx - 90, cy - 60, 180, 120, 60, 0xEAF4FF);
+    g_wallpaper_ready = true;
+}
+
 void build_wallpaper() {
+    if (g_theme.wallpaper == WallpaperStyle::Win10) {
+        build_wallpaper_win10();
+        return;
+    }
+    if (g_theme.wallpaper == WallpaperStyle::Win11) {
+        build_wallpaper_win11();
+        return;
+    }
     g_wallpaper_w = screen_width();
     g_wallpaper_h = screen_height();
     fb::DrawTarget canvas{g_wallpaper, static_cast<u32>(g_wallpaper_w),
@@ -571,6 +757,10 @@ void build_wallpaper() {
 }
 
 void draw_desktop_background() {
+    if (g_theme_dirty) {
+        g_wallpaper_ready = false;
+        g_theme_dirty = false;
+    }
     if (!g_wallpaper_ready || g_wallpaper_w != screen_width() ||
         g_wallpaper_h != screen_height()) {
         build_wallpaper();
@@ -633,13 +823,59 @@ void draw_cloud_mark(i32 cx, i32 cy, i32 scale, u32 color) {
 void draw_taskbar() {
     const i32 top = screen_height() - kTaskbarHeight;
     const i32 w = screen_width();
-    // Aero glass superbar.
-    fb::vgradient(g_scratch.target, 0, top, w, kTaskbarHeight, kTaskbarTop, kTaskbarBottom);
+
+    if (g_theme.taskbar == TaskbarStyle::Win10 || g_theme.taskbar == TaskbarStyle::Win11) {
+        // Flat dark superbar shared by Windows 10 and 11.
+        fill_rect(0, top, w, kTaskbarHeight, g_theme.taskbar_top);
+        fill_rect(0, top, w, 1, 0x3A3A3A);
+        const bool win11 = g_theme.taskbar == TaskbarStyle::Win11;
+        i32 x = win11 ? 0 : 4;
+        if (win11) {
+            i32 count = 1;
+            for (u32 i = 0; i < kMaxWindows; ++i) {
+                if (g_windows[i].open) {
+                    ++count;
+                }
+            }
+            x = (w - count * 48) / 2;
+        }
+        // Start.
+        const bool start_hot = pointer_inside(x, top + 4, 44, kTaskbarHeight - 8);
+        if (start_hot) {
+            fb::rounded_rect(g_scratch.target, x, top + 4, 44, kTaskbarHeight - 8, 4,
+                             win11 ? 0x333333 : 0x2F2F2F);
+        }
+        draw_cloud_mark(x + 14, top + kTaskbarHeight / 2 - 1, 1, 0xEAF4FF);
+        x += 48;
+        for (u32 i = 0; i < kMaxWindows; ++i) {
+            Window& win = g_windows[i];
+            if (!win.open) {
+                continue;
+            }
+            const bool active_window = (g_active == i) && !win.minimized;
+            if (active_window && pointer_inside(x, top + 3, 44, kTaskbarHeight - 6)) {
+                fb::rounded_rect(g_scratch.target, x, top + 3, 44, kTaskbarHeight - 6, 4,
+                                 0x2F2F2F);
+            }
+            draw_icon(x + 6, top + 4, win.app);
+            if (!win.minimized) {
+                fb::rounded_rect(g_scratch.target, x + 14, top + kTaskbarHeight - 4, 16,
+                                 2, 1, g_theme.accent);
+            }
+            x += 48;
+        }
+        // Notification area.
+        draw_text_transparent(w - 78, top + 13, g_clock_text, 0xF0F0F0);
+        return;
+    }
+
+    // Windows 7 Aero glass superbar.
+    fb::vgradient(g_scratch.target, 0, top, w, kTaskbarHeight, g_theme.taskbar_top,
+                  g_theme.taskbar_bottom);
     fill_rect(0, top, w, 1, 0x6E92B4);
     fill_rect(0, top + 1, w, 1, 0x36506B);
     fill_rect(0, top + kTaskbarHeight - 1, w, 1, 0x0A1118);
 
-    // Start orb.
     const i32 orb_x = 26;
     const i32 orb_y = top + kTaskbarHeight / 2;
     const bool orb_hot = pointer_inside(orb_x - 20, orb_y - 20, 40, 40);
@@ -652,7 +888,6 @@ void draw_taskbar() {
     }
     draw_cloud_mark(orb_x, orb_y - 1, 1, 0xFFFFFF);
 
-    // Running application buttons.
     i32 x = 54;
     const i32 button_w = 48;
     for (u32 i = 0; i < kMaxWindows; ++i) {
@@ -662,12 +897,11 @@ void draw_taskbar() {
         }
         const bool hot = (g_active == i) && !win.minimized;
         fb::rounded_rect(g_scratch.target, x, top + 4, button_w, kTaskbarHeight - 8, 5,
-                         hot ? 0x5A88BC : 0x2E4A66);
+                         hot ? g_theme.button_active : g_theme.button_idle);
         fb::rounded_top_vgradient(g_scratch.target, x + 1, top + 5, button_w - 2,
                                   kTaskbarHeight - 12, 4,
                                   hot ? 0x9FC8EE : 0x53718F,
                                   hot ? 0x4E7FB4 : 0x22364A);
-        // Small app colour tile + glyph.
         fb::rounded_rect(g_scratch.target, x + 6, top + 11, 18, 18, 4, 0xDFEBF7);
         fill_rect(x + 9, top + 14, 12, 3, hot ? 0x2A6BE0 : 0x4A6B8A);
         fill_rect(x + 9, top + 19, 12, 3, hot ? 0x2A6BE0 : 0x4A6B8A);
@@ -679,25 +913,28 @@ void draw_taskbar() {
         x += button_w + 4;
     }
 
-    // Notification area: glass panel, tray icons and clock.
     const i32 nw = 150;
-    fb::vgradient(g_scratch.target, w - nw, top + 1, nw, kTaskbarHeight - 2, kNotifyTop,
-                  kNotifyBottom);
+    fb::vgradient(g_scratch.target, w - nw, top + 1, nw, kTaskbarHeight - 2,
+                  g_theme.taskbar_top, g_theme.taskbar_bottom);
     fill_rect(w - nw, top + 1, 1, kTaskbarHeight - 2, 0x3A5670);
-    // Speaker.
     fill_rect(w - nw + 12, top + 20, 5, 7, 0xC8DCF0);
     fb::line(g_scratch.target, w - nw + 17, top + 18, w - nw + 21, top + 14, 0xC8DCF0);
     fb::line(g_scratch.target, w - nw + 17, top + 29, w - nw + 21, top + 33, 0xC8DCF0);
-    // Network.
     fill_rect(w - nw + 30, top + 17, 13, 9, 0xC8DCF0);
     fill_rect(w - nw + 32, top + 19, 9, 5, 0x1B2B3B);
     fill_rect(w - nw + 34, top + 27, 5, 2, 0xC8DCF0);
-    // Clock.
     draw_text_transparent(w - nw + 52, top + 14, g_clock_text, 0xEAF3FB);
     draw_text_transparent(w - nw + 52, top + 26, "Breeze OS", 0x8FA8BF);
 }
 
 bool start_menu_rect(Rect* out) {
+    if (g_theme.menu == MenuStyle::Win11) {
+        out->w = 460;
+        out->h = 440;
+        out->x = (screen_width() - out->w) / 2;
+        out->y = screen_height() - kTaskbarHeight - out->h - 8;
+        return g_start_menu;
+    }
     const i32 body = kMenuRows * kMenuRowHeight;
     const i32 menu_h = kMenuHeader + body + kMenuFooter;
     out->x = 6;
@@ -707,28 +944,104 @@ bool start_menu_rect(Rect* out) {
     return g_start_menu;
 }
 
+void menu_action_win11(i32 index) {
+    switch (index) {
+        case 0: open_window(apphost::AppComputer); break;
+        case 1: open_window(apphost::AppNotepad); break;
+        case 2: open_window(apphost::AppPaint); break;
+        case 3: open_window(apphost::AppClock); break;
+        case 4: open_window(apphost::AppCalculator); break;
+        case 5: open_window(apphost::AppSysinfo); break;
+        case 6: open_window(apphost::AppTerminal); break;
+        case 7: open_window(apphost::AppBrowser); break;
+        default: break;
+    }
+}
+
+void draw_start_menu_win11() {
+    Rect menu;
+    start_menu_rect(&menu);
+    // Soft shadow and rounded light panel.
+    fb::rounded_rect(g_scratch.target, menu.x + 2, menu.y + 4, menu.w, menu.h, 14, 0x9AA4AE);
+    fb::rounded_rect(g_scratch.target, menu.x, menu.y, menu.w, menu.h, 12,
+                     g_theme.menu_panel);
+    fb::rounded_rect(g_scratch.target, menu.x, menu.y, menu.w, menu.h, 12, g_theme.menu_panel);
+    fb::rounded_rect(g_scratch.target, menu.x + 1, menu.y + 1, menu.w - 2, menu.h - 2, 11,
+                     0xF9F9F9);
+
+    // Search pill.
+    fb::rounded_rect(g_scratch.target, menu.x + 56, menu.y + 16, menu.w - 112, 30, 15,
+                     0xFFFFFF);
+    draw_text_transparent(menu.x + 72, menu.y + 23, "Search apps", 0x8A8A8A);
+
+    // App grid: 4 columns x 2 rows.
+    const char* names[8] = {"Computer", "Notepad",  "Paint",    "Clock",
+                            "Calc",     "System",   "Terminal", "Browser"};
+    const apphost::AppId ids[8] = {apphost::AppComputer, apphost::AppNotepad,
+                                   apphost::AppPaint,    apphost::AppClock,
+                                   apphost::AppCalculator, apphost::AppSysinfo,
+                                   apphost::AppTerminal, apphost::AppBrowser};
+    const i32 grid_x = menu.x + 22;
+    const i32 grid_y = menu.y + 64;
+    const i32 cell_w = 104;
+    const i32 cell_h = 96;
+    const i32 pointer_x = fb::pointer_x();
+    const i32 pointer_y = fb::pointer_y();
+    for (i32 i = 0; i < 8; ++i) {
+        const i32 cx = grid_x + (i % 4) * cell_w;
+        const i32 cy = grid_y + (i / 4) * cell_h;
+        const bool hot = pointer_x >= cx && pointer_x < cx + cell_w - 8 &&
+                         pointer_y >= cy && pointer_y < cy + cell_h - 8;
+        if (hot) {
+            fb::rounded_rect(g_scratch.target, cx - 4, cy - 4, cell_w - 4, cell_h - 4, 8,
+                             0xE9E9E9);
+        }
+        draw_icon(cx + 30, cy + 8, ids[i]);
+        fb::text_transparent(g_scratch.target, cx + 8, cy + 58, names[i], 0x1B1B1B);
+    }
+
+    // Footer: user, and power button.
+    const i32 fy = menu.y + menu.h - 52;
+    draw_circle(menu.x + 32, fy + 22, 14, 0x2E6FA8);
+    draw_cloud_mark(menu.x + 32, fy + 21, 1, 0xFFFFFF);
+    draw_text_transparent(menu.x + 52, fy + 14, "Breeze", 0x1B1B1B);
+    const bool power_hot = pointer_x >= menu.x + menu.w - 56 &&
+                           pointer_y >= fy + 8 && pointer_y < fy + 44;
+    fb::rounded_rect(g_scratch.target, menu.x + menu.w - 56, fy + 8, 36, 36, 6,
+                     power_hot ? 0xE81123 : 0xFFFFFF);
+    fill_rect(menu.x + menu.w - 46, fy + 20, 16, 3, power_hot ? 0xFFFFFF : 0x303030);
+    fill_rect(menu.x + menu.w - 39, fy + 17, 3, 12, power_hot ? 0xFFFFFF : 0x303030);
+}
+
 void draw_start_menu() {
     if (!g_start_menu) {
         return;
     }
+    if (g_theme.menu == MenuStyle::Win11) {
+        draw_start_menu_win11();
+        return;
+    }
     Rect menu;
     start_menu_rect(&menu);
-    // Aero glass panel: soft outer glow, rounded white body.
+    // Rounded panel body.
     fb::rounded_rect(g_scratch.target, menu.x - 3, menu.y - 3, menu.w + 6, menu.h + 6, 12,
                      0x4A6B8A);
     fb::rounded_rect(g_scratch.target, menu.x - 1, menu.y - 1, menu.w + 2, menu.h + 2, 10,
-                     0x7FA6D0);
-    fb::rounded_rect(g_scratch.target, menu.x, menu.y, menu.w, menu.h, 9, 0xFFFFFF);
+                     g_theme.border_active);
+    fb::rounded_rect(g_scratch.target, menu.x, menu.y, menu.w, menu.h, 9,
+                     g_theme.menu_panel);
 
-    // Glass header with the user.
+    // Header with user.
     fb::rounded_top_vgradient(g_scratch.target, menu.x + 2, menu.y + 1, menu.w - 4,
-                              kMenuHeader, 9, 0xFDFEFF, 0xE1EDF9);
+                              kMenuHeader, 9, g_theme.menu_header_top,
+                              g_theme.menu_header_bottom);
     draw_circle(menu.x + 30, menu.y + 31, 17, 0x2E6FA8);
     draw_circle(menu.x + 30, menu.y + 31, 15, 0xBFD9F0);
     draw_cloud_mark(menu.x + 30, menu.y + 30, 1, 0x1F4F7F);
-    draw_text_transparent(menu.x + 56, menu.y + 16, "Breeze", 0x16273A);
-    draw_text_transparent(menu.x + 56, menu.y + 34, "Breeze OS 7", 0x6E7B8A);
-    fill_rect(menu.x + 2, menu.y + kMenuHeader, menu.w - 4, 1, 0xC3D3E4);
+    draw_text_transparent(menu.x + 56, menu.y + 16, "Breeze", g_theme.menu_text);
+    draw_text_transparent(menu.x + 56, menu.y + 34, "Breeze OS", 0x8A8A8A);
+    fill_rect(menu.x + 2, menu.y + kMenuHeader, menu.w - 4, 1,
+              g_theme.menu == MenuStyle::Win10 ? 0x3F3F3F : 0xC3D3E4);
 
     // Left column: programs.
     const i32 left_x = menu.x + 6;
@@ -742,18 +1055,19 @@ void draw_start_menu() {
         const i32 iy = menu.y + kMenuHeader + 4 + i * kMenuRowHeight;
         const bool hot = pointer_y >= iy && pointer_y < iy + kMenuRowHeight &&
                          pointer_x >= left_x && pointer_x < left_x + left_w;
-        fb::rounded_rect(g_scratch.target, left_x, iy, left_w, kMenuRowHeight - 2, 4,
-                         hot ? 0xDFEBF9 : 0xFFFFFF);
+        const u32 row = hot ? fb::blend(g_theme.menu_left, g_theme.accent, 70)
+                            : g_theme.menu_left;
+        fb::rounded_rect(g_scratch.target, left_x, iy, left_w, kMenuRowHeight - 2, 4, row);
         fb::rounded_rect(g_scratch.target, left_x + 5, iy + 7, 16, 16, 4, 0xBFD9F0);
         fb::rounded_rect(g_scratch.target, left_x + 8, iy + 10, 10, 10, 3, 0x2E6FA8);
-        draw_text_transparent(left_x + 28, iy + 6, left_items[i], 0x16273A);
+        draw_text_transparent(left_x + 28, iy + 6, left_items[i], g_theme.menu_text);
     }
 
     // Right column: places.
     const i32 rx = menu.x + kMenuLeftWidth;
     const i32 rw = menu.w - kMenuLeftWidth - 6;
     fb::rounded_rect(g_scratch.target, rx, menu.y + kMenuHeader + 2, rw,
-                     kMenuRows * kMenuRowHeight, 5, 0xEDF3FA);
+                     kMenuRows * kMenuRowHeight, 5, g_theme.menu_right);
     const char* right_items[4] = {"My Documents", "My Computer", "Control Panel",
                                   "Shut Down"};
     for (i32 i = 0; i < 4; ++i) {
@@ -761,26 +1075,28 @@ void draw_start_menu() {
         const bool hot = pointer_y >= iy && pointer_y < iy + 24 && pointer_x >= rx &&
                          pointer_x < rx + rw;
         if (hot) {
-            fb::rounded_rect(g_scratch.target, rx + 2, iy, rw - 4, 22, 3, 0xCFE2F5);
+            fb::rounded_rect(g_scratch.target, rx + 2, iy, rw - 4, 22, 3,
+                             fb::blend(g_theme.menu_right, g_theme.accent, 70));
         }
-        fb::rounded_rect(g_scratch.target, rx + 8, iy + 4, 13, 13, 3, 0x2E6FA8);
-        draw_text_transparent(rx + 28, iy + 2, right_items[i], 0x1F3A5F);
+        fb::rounded_rect(g_scratch.target, rx + 8, iy + 4, 13, 13, 3,
+                         i == 3 ? 0xC75050 : g_theme.accent);
+        draw_text_transparent(rx + 28, iy + 2, right_items[i], g_theme.menu_text);
     }
 
     // Footer: search box and power button.
     const i32 fy = menu.y + menu.h - kMenuFooter;
-    fill_rect(menu.x + 2, fy, menu.w - 4, 1, 0xC3D3E4);
-    fb::rounded_rect(g_scratch.target, menu.x + 8, fy + 10, menu.w - 120, 26, 4, 0xB6C6D6);
-    fb::rounded_rect(g_scratch.target, menu.x + 9, fy + 11, menu.w - 122, 24, 3, 0xFFFFFF);
+    fill_rect(menu.x + 2, fy, menu.w - 4, 1,
+              g_theme.menu == MenuStyle::Win10 ? 0x3F3F3F : 0xC3D3E4);
+    fb::rounded_rect(g_scratch.target, menu.x + 8, fy + 10, menu.w - 120, 26, 4,
+                     g_theme.menu == MenuStyle::Win10 ? 0x3A3A3A : 0xB6C6D6);
+    fb::rounded_rect(g_scratch.target, menu.x + 9, fy + 11, menu.w - 122, 24, 3,
+                     g_theme.menu == MenuStyle::Win10 ? 0x2B2B2B : 0xFFFFFF);
     draw_text_transparent(menu.x + 16, fy + 15, "Search programs and files", 0x9AA8B8);
-    // Power button.
     const bool power_hot = pointer_y >= fy + 10 && pointer_y < fy + 36 &&
                            pointer_x >= menu.x + menu.w - 104 &&
                            pointer_x < menu.x + menu.w - 12;
     fb::rounded_rect(g_scratch.target, menu.x + menu.w - 104, fy + 10, 92, 26, 4,
                      power_hot ? 0xC75050 : 0x8C3030);
-    fb::rounded_top_vgradient(g_scratch.target, menu.x + menu.w - 103, fy + 11, 90, 24, 3,
-                              power_hot ? 0xE87474 : 0xC05050, 0x8C3030);
     draw_text_transparent(menu.x + menu.w - 96, fy + 15, "Shut down", 0xFFFFFF);
 }
 
@@ -882,6 +1198,21 @@ void handle_left_down(i32 mx, i32 my) {
             if (my >= fy) {
                 if (mx >= menu.x + menu.w - 104) {
                     g_running = false;  // Shut down
+                }
+                return;
+            }
+            if (g_theme.menu == MenuStyle::Win11) {
+                const i32 fy = menu.y + menu.h - 52;
+                if (my >= fy + 8 && mx >= menu.x + menu.w - 56) {
+                    g_running = false;  // power button
+                    return;
+                }
+                const i32 grid_x = menu.x + 22;
+                const i32 grid_y = menu.y + 64;
+                const i32 col = (mx - grid_x) / 104;
+                const i32 row = (my - grid_y) / 96;
+                if (col >= 0 && col < 4 && row >= 0 && row < 2 && my >= grid_y) {
+                    menu_action_win11(row * 4 + col);
                 }
                 return;
             }
@@ -1111,6 +1442,18 @@ void handle_keyboard() {
             open_window(apphost::AppTerminal);
             continue;
         }
+        if (key == keyboard::KeyF8) {
+            set_theme("win7");
+            continue;
+        }
+        if (key == keyboard::KeyF9) {
+            set_theme("win10");
+            continue;
+        }
+        if (key == keyboard::KeyF11) {
+            set_theme("win11");
+            continue;
+        }
         if (key == keyboard::KeyF7) {
             open_window(apphost::AppBrowser);
             continue;
@@ -1164,6 +1507,36 @@ void handle_keyboard() {
 }
 
 }  // namespace
+
+bool set_theme(const char* name) {
+    const char* names[3] = {"win7", "win10", "win11"};
+    for (u32 i = 0; i < 3; ++i) {
+        const char* a = names[i];
+        const char* b = name;
+        bool same = true;
+        while (*a && *b) {
+            if (*a != *b) {
+                same = false;
+                break;
+            }
+            ++a;
+            ++b;
+        }
+        if (same && *a == '\0' && *b == '\0') {
+            apply_theme(static_cast<ThemeId>(i));
+            g_dirty = true;
+            serial::write("[gui] theme ");
+            serial::write(names[i]);
+            serial::write("\n");
+            return true;
+        }
+    }
+    return false;
+}
+
+const char* theme_name() {
+    return g_theme.name;
+}
 
 bool available() {
     if (!fb::available()) {
