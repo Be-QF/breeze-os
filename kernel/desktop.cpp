@@ -1,6 +1,8 @@
 ﻿#include "desktop.h"
 
 #include "apps.h"
+
+#include "browser.h"
 #include "console.h"
 #include "console.h"
 #include "draw.h"
@@ -23,7 +25,7 @@ namespace {
 
 constexpr u32 kCloudKey = 0xFF00FF;
 
-void draw_cloud(i32 x, i32 y, i32 width, i32 height) {
+[[maybe_unused]] void draw_cloud(i32 x, i32 y, i32 width, i32 height) {
     const u32 size = static_cast<u32>(_binary_cloud_bmp_end - _binary_cloud_bmp_start);
     fb::draw_bmp_keyed_sized(fb::back_buffer(), _binary_cloud_bmp_start, size, x, y, width,
                              height, kCloudKey);
@@ -38,40 +40,42 @@ void gui_log(const char* message) {
 // ---------------------------------------------------------------- palette --
 // ---------------------------------------------------------------- palette --
 // Windows XP "Luna" blue theme.
-[[maybe_unused]] constexpr u32 kDesktopColor = 0x3A6EA5;
-constexpr u32 kFaceColor = 0xECE9D8;
+// ---------------------------------------------------------------- palette --
+// Windows 7 "Aero" glass theme.
+[[maybe_unused]] constexpr u32 kDesktopColor = 0x1F3A5F;
+constexpr u32 kFaceColor = 0xF2F5F9;
 [[maybe_unused]] constexpr u32 kLightColor = 0xFFFFFF;
 [[maybe_unused]] constexpr u32 kDarkColor = 0x000000;
-constexpr u32 kTitleText = 0xFFFFFF;
-constexpr u32 kTitleInactiveText = 0xD8E4F8;
-constexpr u32 kWindowBorder = 0x0054E3;
-constexpr u32 kWindowBorderInactive = 0x8CA0C8;
-constexpr u32 kTitleTop = 0x0058EE;
-constexpr u32 kTitleBottom = 0x3A93FF;
-constexpr u32 kTitleTopInactive = 0x7BA2E7;
-constexpr u32 kTitleBottomInactive = 0xA8C4F0;
-constexpr u32 kTaskbarTop = 0x3F8CF3;
-constexpr u32 kTaskbarBottom = 0x245EDC;
-constexpr u32 kStartTop = 0x79C84F;
-constexpr u32 kStartBottom = 0x3C8A2E;
-constexpr u32 kNotifyTop = 0x18A0E8;
-constexpr u32 kNotifyBottom = 0x0F74C8;
+constexpr u32 kTitleText = 0x16273A;
+constexpr u32 kTitleInactiveText = 0x6E7B8A;
+constexpr u32 kWindowBorder = 0x7FA6D0;
+constexpr u32 kWindowBorderInactive = 0xC3CDD8;
+constexpr u32 kTitleTop = 0xFFFFFF;
+constexpr u32 kTitleBottom = 0xC9DDF3;
+constexpr u32 kTitleTopInactive = 0xFAFCFE;
+constexpr u32 kTitleBottomInactive = 0xDFE6EE;
+constexpr u32 kTaskbarTop = 0x2B3B4D;
+constexpr u32 kTaskbarBottom = 0x101B26;
+[[maybe_unused]] constexpr u32 kStartTop = 0x3E7FB8;
+[[maybe_unused]] constexpr u32 kStartBottom = 0x0E2C4A;
+constexpr u32 kNotifyTop = 0x1B2B3B;
+constexpr u32 kNotifyBottom = 0x0D1822;
 constexpr u32 kWhite = 0xFFFFFF;
 constexpr u32 kBlack = 0x000000;
 
 // ------------------------------------------------------------- metrics -----
-constexpr i32 kTitleHeight = 24;
+constexpr i32 kTitleHeight = 26;
 [[maybe_unused]] constexpr i32 kBorder = 3;
-constexpr i32 kTaskbarHeight = 30;
+constexpr i32 kTaskbarHeight = 40;
 [[maybe_unused]] constexpr i32 kButtonHeight = 22;
 constexpr i32 kMaxWindows = 8;
 [[maybe_unused]] constexpr i32 kDesktopIconWidth = 76;
 [[maybe_unused]] constexpr i32 kMenuItemHeight = 24;
-constexpr i32 kMenuWidth = 380;
-constexpr i32 kMenuLeftWidth = 226;
-constexpr i32 kMenuHeader = 54;
-constexpr i32 kMenuFooter = 30;
-constexpr i32 kMenuRowHeight = 24;
+constexpr i32 kMenuWidth = 384;
+constexpr i32 kMenuLeftWidth = 232;
+constexpr i32 kMenuHeader = 62;
+constexpr i32 kMenuFooter = 46;
+constexpr i32 kMenuRowHeight = 30;
 constexpr i32 kMenuRows = 8;
 constexpr u32 kBackMaxWidth = 1280;
 constexpr u32 kBackMaxHeight = 1024;
@@ -151,7 +155,7 @@ void bevel_raised(i32 x, i32 y, i32 w, i32 h) {
 }
 
 Rect title_rect(const Window& win) {
-    return Rect{win.x + 4, win.y + 2, win.w - 8 - 72, kTitleHeight};
+    return Rect{win.x + 8, win.y + 2, win.w - 16 - 96, kTitleHeight};
 }
 
 Rect client_rect(const Window& win) {
@@ -160,15 +164,15 @@ Rect client_rect(const Window& win) {
 }
 
 Rect close_rect(const Window& win) {
-    return Rect{win.x + win.w - 22, win.y + 5, 17, 15};
+    return Rect{win.x + win.w - 30, win.y + 5, 26, 18};
 }
 
 Rect minimize_rect(const Window& win) {
-    return Rect{win.x + win.w - 62, win.y + 5, 17, 15};
+    return Rect{win.x + win.w - 86, win.y + 5, 26, 18};
 }
 
-[[maybe_unused]] Rect maximize_rect(const Window& win) {
-    return Rect{win.x + win.w - 42, win.y + 5, 17, 15};
+Rect maximize_rect(const Window& win) {
+    return Rect{win.x + win.w - 58, win.y + 5, 26, 18};
 }
 
 Rect window_rect(const Window& win) {
@@ -263,8 +267,8 @@ void open_window(apphost::AppId id) {
             height = 230;
             break;
         case apphost::AppBrowser:
-            width = 520;
-            height = 380;
+            width = 540;
+            height = 400;
             break;
         default:
             break;
@@ -300,27 +304,48 @@ bool pointer_inside(i32 x, i32 y, i32 w, i32 h) {
     return px >= x && py >= y && px < x + w && py < y + h;
 }
 
-void draw_caption_button(i32 x, i32 y, i32 w, i32 h, u32 color) {
-    const bool hot = pointer_inside(x, y, w, h);
-    fb::rounded_rect(g_scratch.target, x, y, w, h, 3, hot ? fb::blend(color, 0xFFFFFF, 70)
-                                                          : color);
-    fb::rounded_rect(g_scratch.target, x + 1, y + 1, w - 2, h - 2, 3,
-                     fb::blend(color, 0xFFFFFF, 90));
+void draw_caption_button(i32 x, i32 y, i32 w, i32 h, bool hot, u32 glyph) {
+    // Glassy Aero caption button.
+    fb::rounded_rect(g_scratch.target, x, y, w, h, 4, hot ? 0x8DB4DC : 0xB9C8D8);
+    fb::rounded_top_vgradient(g_scratch.target, x + 1, y + 1, w - 2, h - 2, 3,
+                              hot ? 0xFFFFFF : 0xF4F8FD, hot ? 0xDCEAF9 : 0xD5E0EC);
+}
+
+void draw_glyph_minimize(i32 x, i32 y, i32 w, u32 color) {
+    fill_rect(x + w / 2 - 5, y + 9, 10, 2, color);
+}
+
+void draw_glyph_maximize(i32 x, i32 y, i32 w, u32 color) {
+    frame_rect(x + w / 2 - 5, y + 5, 10, 8, color);
+    fill_rect(x + w / 2 - 4, y + 5, 8, 1, color);
+}
+
+void draw_glyph_close(i32 x, i32 y, i32 w, u32 color) {
+    const i32 cx = x + w / 2;
+    const i32 cy = y + 9;
+    fb::line(g_scratch.target, cx - 4, cy - 4, cx + 4, cy + 4, color);
+    fb::line(g_scratch.target, cx + 4, cy - 4, cx - 4, cy + 4, color);
 }
 
 void draw_window_buttons(const Window& win) {
-    // XP order: minimise, maximise, close.
     const i32 by = win.y + 5;
-    const i32 bh = 15;
-    draw_caption_button(win.x + win.w - 62, by, 17, bh, 0x3A93FF);
-    fill_rect(win.x + win.w - 58, by + 8, 9, 2, kWhite);
-    draw_caption_button(win.x + win.w - 42, by, 17, bh, 0x3A93FF);
-    frame_rect(win.x + win.w - 38, by + 4, 9, 8, kWhite);
-    draw_caption_button(win.x + win.w - 22, by, 17, bh, 0xC75050);
-    fb::line(g_scratch.target, win.x + win.w - 17, by + 4, win.x + win.w - 10, by + 11,
-             kWhite);
-    fb::line(g_scratch.target, win.x + win.w - 10, by + 4, win.x + win.w - 17, by + 11,
-             kWhite);
+    const i32 bh = 18;
+    draw_caption_button(win.x + win.w - 86, by, 26, bh,
+                        pointer_inside(win.x + win.w - 86, by, 26, bh), 0);
+    draw_glyph_minimize(win.x + win.w - 86, by, 26, 0x30455C);
+    draw_caption_button(win.x + win.w - 58, by, 26, bh,
+                        pointer_inside(win.x + win.w - 58, by, 26, bh), 0);
+    draw_glyph_maximize(win.x + win.w - 58, by, 26, 0x30455C);
+    if (pointer_inside(win.x + win.w - 30, by, 26, bh)) {
+        fb::rounded_rect(g_scratch.target, win.x + win.w - 30, by, 26, bh, 4, 0xC75050);
+        fb::rounded_top_vgradient(g_scratch.target, win.x + win.w - 29, by + 1, 24,
+                                  bh - 2, 3, 0xE87474, 0xC75050);
+    } else {
+        fb::rounded_rect(g_scratch.target, win.x + win.w - 30, by, 26, bh, 4, 0xB86A6A);
+        fb::rounded_top_vgradient(g_scratch.target, win.x + win.w - 29, by + 1, 24,
+                                  bh - 2, 3, 0xD98A8A, 0xB86A6A);
+    }
+    draw_glyph_close(win.x + win.w - 30, by, 26, 0xFFFFFF);
 }
 
 void draw_window(Window& win, u32 index) {
@@ -329,23 +354,24 @@ void draw_window(Window& win, u32 index) {
     const u32 title_top = active ? kTitleTop : kTitleTopInactive;
     const u32 title_bottom = active ? kTitleBottom : kTitleBottomInactive;
 
-    // Soft drop shadow.
-    fb::rounded_rect(g_scratch.target, win.x + 4, win.y + 5, win.w, win.h, 10, 0x505860);
-    // Outer border + inner face.
-    fb::rounded_rect(g_scratch.target, win.x - 1, win.y - 1, win.w + 2, win.h + 2, 10,
+    // Aero drop shadow and outer glass frame.
+    fb::rounded_rect(g_scratch.target, win.x + 5, win.y + 6, win.w, win.h, 12, 0x50606E);
+    fb::rounded_rect(g_scratch.target, win.x - 2, win.y - 2, win.w + 4, win.h + 4, 11,
                      border);
-    fb::rounded_rect(g_scratch.target, win.x + 2, win.y + 2, win.w - 4, win.h - 4, 8,
-                     kFaceColor);
-    // Caption: rounded top, vertical gradient.
-    fb::rounded_top_vgradient(g_scratch.target, win.x + 3, win.y + 3, win.w - 6,
+    fb::rounded_rect(g_scratch.target, win.x, win.y, win.w, win.h, 9, 0xF7FAFD);
+    // Glass caption.
+    fb::rounded_top_vgradient(g_scratch.target, win.x + 1, win.y + 1, win.w - 2,
                               kTitleHeight, 8, title_top, title_bottom);
-    draw_text_transparent(win.x + 10, win.y + 5, apphost::title(win.app),
+    // Caption highlight line under the glass.
+    fill_rect(win.x + 2, win.y + kTitleHeight, win.w - 4, 1,
+              active ? 0x9FC0E2 : 0xD8E0E8);
+    draw_text_transparent(win.x + 10, win.y + 6, apphost::title(win.app),
                           active ? kTitleText : kTitleInactiveText);
     draw_window_buttons(win);
 
     const Rect client = client_rect(win);
-    fb::rounded_rect(g_scratch.target, client.x - 1, client.y - 1, client.w + 2,
-                     client.h + 2, 6, 0xB8C4D8);
+    fb::rounded_rect(g_scratch.target, client.x - 1, client.y, client.w + 2,
+                     client.h + 2, 4, 0xBFCCDA);
     fill_rect(client.x, client.y, client.w, client.h, kWhite);
 
     apphost::Window app_window;
@@ -490,31 +516,54 @@ void build_wallpaper() {
                           static_cast<u32>(g_wallpaper_w)};
     const i32 w = g_wallpaper_w;
     const i32 h = g_wallpaper_h;
-    const i32 horizon = h * 52 / 100;
 
-    // Sky gradient.
-    for (i32 y = 0; y < horizon; ++y) {
-        const u32 color = fb::blend(0x1E56C8, 0xD9E8FF,
-                                    static_cast<u32>(y * 255 / (horizon > 0 ? horizon : 1)));
+    // Aero "Harmony" inspired wallpaper: deep blue base with a bright glow,
+    // sweeping light ribbons and a green haze at the bottom.
+    for (i32 y = 0; y < h; ++y) {
+        u32 color;
+        if (y < h * 55 / 100) {
+            color = fb::blend(0x0A1B33, 0x2E6FA8,
+                              static_cast<u32>(y * 255 / (h * 55 / 100)));
+        } else {
+            color = fb::blend(0x2E6FA8, 0x0C2A45,
+                              static_cast<u32>((y - h * 55 / 100) * 255 /
+                                               (h - h * 55 / 100)));
+        }
         fb::rect(canvas, 0, y, w, 1, color);
     }
-    // Distant hill.
-    for (i32 x = 0; x < w; ++x) {
-        const i32 dx = x - w * 3 / 4;
-        const i32 top = horizon - 62 + (dx * dx) / (w * 2 + 1);
-        for (i32 y = top; y < h; ++y) {
-            const u32 color = fb::blend(0xA8D85C, 0x4F8A24,
-                                        static_cast<u32>((y - top) * 255 / (h - top + 1)));
-            fb::rect(canvas, x, y, 1, 1, color);
+
+    // Bright radial glow behind the ribbons.
+    const i32 gx = w * 62 / 100;
+    const i32 gy = h * 38 / 100;
+    const i32 max_radius = h * 46 / 100;
+    for (i32 r = max_radius; r > 0; r -= 4) {
+        const u32 alpha = static_cast<u32>((max_radius - r) * 150 / max_radius);
+        const u32 tint = fb::blend(0x2A5F94, 0xBFE4FF, alpha);
+        fb::rounded_rect(canvas, gx - r, gy - r, r * 2, r * 2, r, tint);
+    }
+
+    // Sweeping light ribbons (approximated with rotated bands of parabolas).
+    for (i32 band = 0; band < 5; ++band) {
+        const i32 base_y = h * (30 + band * 9) / 100;
+        const u32 color = fb::blend(0x5AA8E8, 0xF2FAFF, static_cast<u32>(40 + band * 20));
+        for (i32 x = 0; x < w; ++x) {
+            const i32 dx = x - w / 2;
+            const i32 curve = (dx * dx) / (w * 3 + 1);
+            const i32 y = base_y + curve - band * 12;
+            for (i32 t = 0; t < 3 + band; ++t) {
+                if (y + t >= 0 && y + t < h) {
+                    fb::rect(canvas, x, y + t, 1, 1, color);
+                }
+            }
         }
     }
-    // Foreground hill.
-    for (i32 x = 0; x < w; ++x) {
-        const i32 dx = x - w / 4;
-        const i32 top = horizon - 8 + (dx * dx) / (w * 2 + 1);
-        for (i32 y = top; y < h; ++y) {
-            const u32 color = fb::blend(0x8BC744, 0x2C5D12,
-                                        static_cast<u32>((y - top) * 255 / (h - top + 1)));
+
+    // Green haze near the bottom edge.
+    for (i32 y = h * 78 / 100; y < h; ++y) {
+        const u32 color = fb::blend(0x2E6FA8, 0x6FA84A,
+                                    static_cast<u32>((y - h * 78 / 100) * 150 /
+                                                     (h - h * 78 / 100)));
+        for (i32 x = 0; x < w; ++x) {
             fb::rect(canvas, x, y, 1, 1, color);
         }
     }
@@ -567,52 +616,91 @@ void draw_windows() {
     }
 }
 
+void draw_circle(i32 cx, i32 cy, i32 radius, u32 color) {
+    fb::rounded_rect(g_scratch.target, cx - radius, cy - radius, radius * 2,
+                     radius * 2, radius, color);
+}
+
+void draw_cloud_mark(i32 cx, i32 cy, i32 scale, u32 color) {
+    // Simple white cloud built from circles and a rounded base.
+    draw_circle(cx - 4 * scale, cy + 1 * scale, 5 * scale, color);
+    draw_circle(cx + 2 * scale, cy - 2 * scale, 6 * scale, color);
+    draw_circle(cx + 7 * scale, cy + 1 * scale, 4 * scale, color);
+    fb::rounded_rect(g_scratch.target, cx - 9 * scale, cy + 1 * scale, 18 * scale,
+                     7 * scale, 3 * scale, color);
+}
+
 void draw_taskbar() {
     const i32 top = screen_height() - kTaskbarHeight;
     const i32 w = screen_width();
+    // Aero glass superbar.
     fb::vgradient(g_scratch.target, 0, top, w, kTaskbarHeight, kTaskbarTop, kTaskbarBottom);
-    fill_rect(0, top, w, 1, 0x6FA7F5);
+    fill_rect(0, top, w, 1, 0x6E92B4);
+    fill_rect(0, top + 1, w, 1, 0x36506B);
+    fill_rect(0, top + kTaskbarHeight - 1, w, 1, 0x0A1118);
 
-    // Start button with the four-colour flag.
-    fb::rounded_rect(g_scratch.target, 3, top + 3, 80, kTaskbarHeight - 6, 10, kStartBottom);
-    fb::rounded_rect(g_scratch.target, 5, top + 4, 76, 9, 7, kStartTop);
-    draw_cloud(7, top + 7, 26, 16);
-    draw_text_transparent(40, top + 8, "start", kWhite);
+    // Start orb.
+    const i32 orb_x = 26;
+    const i32 orb_y = top + kTaskbarHeight / 2;
+    const bool orb_hot = pointer_inside(orb_x - 20, orb_y - 20, 40, 40);
+    draw_circle(orb_x, orb_y, 20, orb_hot ? 0x8FC4F0 : 0x4F7FA8);
+    draw_circle(orb_x, orb_y, 18, 0x123047);
+    for (i32 r = 16; r > 0; --r) {
+        const u32 color = fb::blend(0x1E5A8A, 0x0A2238,
+                                    static_cast<u32>((16 - r) * 255 / 16));
+        draw_circle(orb_x, orb_y, r, color);
+    }
+    draw_cloud_mark(orb_x, orb_y - 1, 1, 0xFFFFFF);
 
-    // Window buttons.
-    i32 x = 88;
+    // Running application buttons.
+    i32 x = 54;
+    const i32 button_w = 48;
     for (u32 i = 0; i < kMaxWindows; ++i) {
         Window& win = g_windows[i];
         if (!win.open) {
             continue;
         }
         const bool hot = (g_active == i) && !win.minimized;
-        fb::rounded_rect(g_scratch.target, x, top + 4, 124, kTaskbarHeight - 8, 6,
-                         hot ? 0x1C5FD0 : 0x3A7BE0);
-        fb::text_clipped(g_scratch.target, x + 8, top + 8, apphost::title(win.app), 108,
-                         kWhite, hot ? 0x1C5FD0 : 0x3A7BE0);
-        x += 128;
+        fb::rounded_rect(g_scratch.target, x, top + 4, button_w, kTaskbarHeight - 8, 5,
+                         hot ? 0x5A88BC : 0x2E4A66);
+        fb::rounded_top_vgradient(g_scratch.target, x + 1, top + 5, button_w - 2,
+                                  kTaskbarHeight - 12, 4,
+                                  hot ? 0x9FC8EE : 0x53718F,
+                                  hot ? 0x4E7FB4 : 0x22364A);
+        // Small app colour tile + glyph.
+        fb::rounded_rect(g_scratch.target, x + 6, top + 11, 18, 18, 4, 0xDFEBF7);
+        fill_rect(x + 9, top + 14, 12, 3, hot ? 0x2A6BE0 : 0x4A6B8A);
+        fill_rect(x + 9, top + 19, 12, 3, hot ? 0x2A6BE0 : 0x4A6B8A);
+        fill_rect(x + 9, top + 24, 8, 2, hot ? 0x7A9AC0 : 0x8AA0B8);
+        if (!win.minimized) {
+            fill_rect(x + 6, top + kTaskbarHeight - 5, button_w - 12, 2,
+                      hot ? 0x8FD0FF : 0x4A7FA8);
+        }
+        x += button_w + 4;
     }
 
-    // Notification area: speaker, network and clock.
-    const i32 nw = 118;
+    // Notification area: glass panel, tray icons and clock.
+    const i32 nw = 150;
     fb::vgradient(g_scratch.target, w - nw, top + 1, nw, kTaskbarHeight - 2, kNotifyTop,
                   kNotifyBottom);
+    fill_rect(w - nw, top + 1, 1, kTaskbarHeight - 2, 0x3A5670);
     // Speaker.
-    fill_rect(w - nw + 10, top + 13, 5, 6, kWhite);
-    fb::line(g_scratch.target, w - nw + 15, top + 13, w - nw + 19, top + 10, kWhite);
-    fb::line(g_scratch.target, w - nw + 15, top + 18, w - nw + 19, top + 21, kWhite);
+    fill_rect(w - nw + 12, top + 20, 5, 7, 0xC8DCF0);
+    fb::line(g_scratch.target, w - nw + 17, top + 18, w - nw + 21, top + 14, 0xC8DCF0);
+    fb::line(g_scratch.target, w - nw + 17, top + 29, w - nw + 21, top + 33, 0xC8DCF0);
     // Network.
-    fill_rect(w - nw + 30, top + 12, 12, 8, 0xDCEBFF);
-    fill_rect(w - nw + 32, top + 14, 8, 4, 0x1C6BD8);
-    fill_rect(w - nw + 34, top + 21, 4, 2, kWhite);
-    draw_text_transparent(w - nw + 50, top + 9, g_clock_text, kWhite);
+    fill_rect(w - nw + 30, top + 17, 13, 9, 0xC8DCF0);
+    fill_rect(w - nw + 32, top + 19, 9, 5, 0x1B2B3B);
+    fill_rect(w - nw + 34, top + 27, 5, 2, 0xC8DCF0);
+    // Clock.
+    draw_text_transparent(w - nw + 52, top + 14, g_clock_text, 0xEAF3FB);
+    draw_text_transparent(w - nw + 52, top + 26, "Breeze OS", 0x8FA8BF);
 }
 
 bool start_menu_rect(Rect* out) {
     const i32 body = kMenuRows * kMenuRowHeight;
     const i32 menu_h = kMenuHeader + body + kMenuFooter;
-    out->x = 4;
+    out->x = 6;
     out->y = screen_height() - kTaskbarHeight - menu_h;
     out->w = kMenuWidth;
     out->h = menu_h;
@@ -625,59 +713,75 @@ void draw_start_menu() {
     }
     Rect menu;
     start_menu_rect(&menu);
+    // Aero glass panel: soft outer glow, rounded white body.
+    fb::rounded_rect(g_scratch.target, menu.x - 3, menu.y - 3, menu.w + 6, menu.h + 6, 12,
+                     0x4A6B8A);
     fb::rounded_rect(g_scratch.target, menu.x - 1, menu.y - 1, menu.w + 2, menu.h + 2, 10,
-                     0x003C74);
-    fb::rounded_rect(g_scratch.target, menu.x, menu.y, menu.w, menu.h, 9, kWhite);
+                     0x7FA6D0);
+    fb::rounded_rect(g_scratch.target, menu.x, menu.y, menu.w, menu.h, 9, 0xFFFFFF);
 
-    // Blue header with the user.
+    // Glass header with the user.
     fb::rounded_top_vgradient(g_scratch.target, menu.x + 2, menu.y + 1, menu.w - 4,
-                              kMenuHeader, 9, 0x1C6BD8, 0x5AA0F0);
-    fb::rounded_rect(g_scratch.target, menu.x + 10, menu.y + 9, 38, 38, 6, kWhite);
-    draw_cloud(menu.x + 14, menu.y + 19, 30, 19);
-    draw_text_transparent(menu.x + 56, menu.y + 12, "Breeze", kWhite);
-    draw_text_transparent(menu.x + 56, menu.y + 30, "Breeze OS XP", 0xDCEBFF);
+                              kMenuHeader, 9, 0xFDFEFF, 0xE1EDF9);
+    draw_circle(menu.x + 30, menu.y + 31, 17, 0x2E6FA8);
+    draw_circle(menu.x + 30, menu.y + 31, 15, 0xBFD9F0);
+    draw_cloud_mark(menu.x + 30, menu.y + 30, 1, 0x1F4F7F);
+    draw_text_transparent(menu.x + 56, menu.y + 16, "Breeze", 0x16273A);
+    draw_text_transparent(menu.x + 56, menu.y + 34, "Breeze OS 7", 0x6E7B8A);
+    fill_rect(menu.x + 2, menu.y + kMenuHeader, menu.w - 4, 1, 0xC3D3E4);
 
-    // Left column: pinned programs.
+    // Left column: programs.
     const i32 left_x = menu.x + 6;
-    const i32 left_w = kMenuLeftWidth - 10;
+    const i32 left_w = kMenuLeftWidth - 8;
     const char* left_items[kMenuRows] = {"Notepad",  "Paintbrush", "Clock", "Calculator",
                                          "System Info", "Terminal", "Breeze Browser",
                                          "My Computer"};
     const i32 pointer_x = fb::pointer_x();
     const i32 pointer_y = fb::pointer_y();
     for (i32 i = 0; i < kMenuRows; ++i) {
-        const i32 iy = menu.y + kMenuHeader + i * kMenuRowHeight;
+        const i32 iy = menu.y + kMenuHeader + 4 + i * kMenuRowHeight;
         const bool hot = pointer_y >= iy && pointer_y < iy + kMenuRowHeight &&
                          pointer_x >= left_x && pointer_x < left_x + left_w;
-        fill_rect(left_x, iy, left_w, kMenuRowHeight - 3,
-                  hot ? 0xD3E5FA : kWhite);
-        fb::rounded_rect(g_scratch.target, left_x + 4, iy + 5, 15, 15, 3, 0x4A90E2);
-        draw_text_transparent(left_x + 26, iy + 3, left_items[i], kBlack);
+        fb::rounded_rect(g_scratch.target, left_x, iy, left_w, kMenuRowHeight - 2, 4,
+                         hot ? 0xDFEBF9 : 0xFFFFFF);
+        fb::rounded_rect(g_scratch.target, left_x + 5, iy + 7, 16, 16, 4, 0xBFD9F0);
+        fb::rounded_rect(g_scratch.target, left_x + 8, iy + 10, 10, 10, 3, 0x2E6FA8);
+        draw_text_transparent(left_x + 28, iy + 6, left_items[i], 0x16273A);
     }
 
     // Right column: places.
     const i32 rx = menu.x + kMenuLeftWidth;
     const i32 rw = menu.w - kMenuLeftWidth - 6;
-    fill_rect(rx, menu.y + kMenuHeader, rw, kMenuRows * kMenuRowHeight, 0xD3E5FA);
+    fb::rounded_rect(g_scratch.target, rx, menu.y + kMenuHeader + 2, rw,
+                     kMenuRows * kMenuRowHeight, 5, 0xEDF3FA);
     const char* right_items[4] = {"My Documents", "My Computer", "Control Panel",
                                   "Shut Down"};
     for (i32 i = 0; i < 4; ++i) {
-        const i32 iy = menu.y + kMenuHeader + 8 + i * 22;
-        const bool hot = pointer_y >= iy && pointer_y < iy + 22 && pointer_x >= rx &&
+        const i32 iy = menu.y + kMenuHeader + 8 + i * 24;
+        const bool hot = pointer_y >= iy && pointer_y < iy + 24 && pointer_x >= rx &&
                          pointer_x < rx + rw;
         if (hot) {
-            fill_rect(rx, iy, rw, 22, 0xB8D4F5);
+            fb::rounded_rect(g_scratch.target, rx + 2, iy, rw - 4, 22, 3, 0xCFE2F5);
         }
-        fb::rounded_rect(g_scratch.target, rx + 6, iy + 4, 13, 13, 3, 0x2C5FD8);
-        draw_text_transparent(rx + 26, iy + 1, right_items[i], 0x0A246A);
+        fb::rounded_rect(g_scratch.target, rx + 8, iy + 4, 13, 13, 3, 0x2E6FA8);
+        draw_text_transparent(rx + 28, iy + 2, right_items[i], 0x1F3A5F);
     }
 
-    // Footer strip.
+    // Footer: search box and power button.
     const i32 fy = menu.y + menu.h - kMenuFooter;
-    fb::vgradient(g_scratch.target, menu.x + 2, fy, menu.w - 4, kMenuFooter - 3, 0x2E7BE0,
-                  0x1250B8);
-    draw_text_transparent(menu.x + 16, fy + 8, "Log Off", kWhite);
-    draw_text_transparent(menu.x + menu.w - 144, fy + 8, "Turn Off Computer", kWhite);
+    fill_rect(menu.x + 2, fy, menu.w - 4, 1, 0xC3D3E4);
+    fb::rounded_rect(g_scratch.target, menu.x + 8, fy + 10, menu.w - 120, 26, 4, 0xB6C6D6);
+    fb::rounded_rect(g_scratch.target, menu.x + 9, fy + 11, menu.w - 122, 24, 3, 0xFFFFFF);
+    draw_text_transparent(menu.x + 16, fy + 15, "Search programs and files", 0x9AA8B8);
+    // Power button.
+    const bool power_hot = pointer_y >= fy + 10 && pointer_y < fy + 36 &&
+                           pointer_x >= menu.x + menu.w - 104 &&
+                           pointer_x < menu.x + menu.w - 12;
+    fb::rounded_rect(g_scratch.target, menu.x + menu.w - 104, fy + 10, 92, 26, 4,
+                     power_hot ? 0xC75050 : 0x8C3030);
+    fb::rounded_top_vgradient(g_scratch.target, menu.x + menu.w - 103, fy + 11, 90, 24, 3,
+                              power_hot ? 0xE87474 : 0xC05050, 0x8C3030);
+    draw_text_transparent(menu.x + menu.w - 96, fy + 15, "Shut down", 0xFFFFFF);
 }
 
 void render() {
@@ -773,13 +877,15 @@ void handle_left_down(i32 mx, i32 my) {
         start_menu_rect(&menu);
         if (menu.contains(mx, my)) {
             g_start_menu = false;
-            if (my >= menu.y + menu.h - kMenuFooter) {
-                if (mx > menu.x + menu.w / 2) {
-                    g_running = false;
+            serial::write("[gui] menu close\n");
+            const i32 fy = menu.y + menu.h - kMenuFooter;
+            if (my >= fy) {
+                if (mx >= menu.x + menu.w - 104) {
+                    g_running = false;  // Shut down
                 }
                 return;
             }
-            const i32 content_y = menu.y + kMenuHeader;
+            const i32 content_y = menu.y + kMenuHeader + 4;
             if (my < content_y) {
                 return;
             }
@@ -793,7 +899,7 @@ void handle_left_down(i32 mx, i32 my) {
                 }
                 menu_action(0, item);
             } else {
-                i32 item = (my - content_y) / 22;
+                i32 item = (my - (menu.y + kMenuHeader + 4)) / 24;
                 if (item < 0) {
                     item = 0;
                 }
@@ -810,22 +916,26 @@ void handle_left_down(i32 mx, i32 my) {
 
     // Taskbar.
     if (my >= screen_height() - kTaskbarHeight) {
-        if (mx >= 3 && mx < 83) {
+        const i32 orb_x = 26;
+        const i32 orb_y = screen_height() - kTaskbarHeight / 2;
+        const i32 dx = mx - orb_x;
+        const i32 dy = my - orb_y;
+        if (dx * dx + dy * dy <= 20 * 20) {
             g_start_menu = !g_start_menu;
             serial::write(g_start_menu ? "[gui] menu open\n" : "[gui] menu close\n");
             return;
         }
-        i32 x = 88;
+        i32 x = 54;
         for (u32 i = 0; i < kMaxWindows; ++i) {
             Window& win = g_windows[i];
             if (!win.open) {
                 continue;
             }
-            if (mx >= x && mx < x + 124) {
+            if (mx >= x && mx < x + 48) {
                 activate(i);
                 return;
             }
-            x += 128;
+            x += 52;
         }
         return;
     }
@@ -1012,6 +1122,29 @@ void handle_keyboard() {
         }
         Window* active = window_at(g_active);
         if (!active) {
+            continue;
+        }
+        if (active->app == apphost::AppBrowser) {
+            // Address-bar editing: printable keys append, backspace deletes and
+            // Enter navigates to the typed page.
+            apphost::AppState& browser_state = active->state;
+            if (key == '\n') {
+                browser::State* state =
+                    reinterpret_cast<browser::State*>(browser_state.data);
+                browser::navigate(*state, browser_state.text);
+                browser_state.text[0] = '\0';
+                browser_state.text_length = 0;
+            } else if (key == '\b') {
+                if (browser_state.text_length > 0) {
+                    browser_state.text[--browser_state.text_length] = '\0';
+                }
+            } else if (key >= 32 && key < 127) {
+                if (browser_state.text_length + 1 < sizeof(browser_state.text)) {
+                    browser_state.text[browser_state.text_length++] =
+                        static_cast<char>(key);
+                    browser_state.text[browser_state.text_length] = '\0';
+                }
+            }
             continue;
         }
         if (active->app == apphost::AppNotepad || active->app == apphost::AppTerminal) {

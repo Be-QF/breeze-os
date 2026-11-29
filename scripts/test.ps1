@@ -144,6 +144,18 @@ try {
     # Breeze Browser opens with F7.
     Send-Monitor $monitor 'sendkey f7'
     Wait-For $serial $serialText '[gui] open Breeze Browser' 8 | Out-Null
+    Start-Sleep -Milliseconds 400
+    # Type a page name in the address bar and press Enter.
+    Send-Monitor $monitor 'sendkey g'
+    Send-Monitor $monitor 'sendkey a'
+    Send-Monitor $monitor 'sendkey l'
+    Send-Monitor $monitor 'sendkey l'
+    Send-Monitor $monitor 'sendkey e'
+    Send-Monitor $monitor 'sendkey r'
+    Send-Monitor $monitor 'sendkey y'
+    Send-Monitor $monitor 'sendkey ret'
+    Wait-For $serial $serialText '[browser] nav breeze://gallery' 8 | Out-Null
+    Wait-For $serial $serialText '[browser] image cloud' 8 | Out-Null
     Send-Monitor $monitor 'sendkey esc'
     Wait-For $serial $serialText '[gui] exit' 8 | Out-Null
     if (-not (Wait-For $serial $serialText 'breeze>' $TimeoutSeconds)) {
@@ -196,7 +208,7 @@ try {
     $checks = [ordered]@{
         'stage1 serial banner'  = 'Breeze: booting from CD'
         'stage1 kernel jump'    = 'Breeze: kernel loaded, entering protected mode'
-        'kernel banner'         = 'Breeze OS 3.5'
+        'kernel banner'         = 'Breeze OS 4.0'
         'gdt initialized'       = '[ ok ] GDT'
         'idt/pic initialized'   = '[ ok ] IDT + PIC'
         'pit initialized'       = '[ ok ] PIT'
@@ -222,6 +234,8 @@ try {
         'desktop opened app'    = '[gui] open'
         'desktop exited'        = '[gui] exit'
         'browser launched'       = '[gui] open Breeze Browser'
+        'browser typed address'  = '[browser] nav breeze://gallery'
+        'browser rendered image' = '[browser] image cloud'
         'compat program list'    = 'bundled ELF32 programs'
         'compat program ran'     = '[hello] Hello from an ELF program'
         'poweroff message'      = 'Powering off...'

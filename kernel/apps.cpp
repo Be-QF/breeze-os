@@ -82,9 +82,9 @@ void append(char* buffer, usize size, const char* text) {
 
 // ------------------------------------------------------ XP widget helpers --
 void xp_key(const apphost::Window& w, i32 x, i32 y, i32 width, i32 height, bool accent) {
-    const u32 top = accent ? 0xDCE9F8 : 0xFFFFFF;
-    const u32 bottom = accent ? 0xB8CFEA : 0xE4E4E4;
-    fb::rounded_rect(w.target, w.x + x, w.y + y, width, height, 4, 0x7F9DB9);
+    const u32 top = accent ? 0xE8F2FC : 0xFFFFFF;
+    const u32 bottom = accent ? 0xC7DEF4 : 0xE6EDF6;
+    fb::rounded_rect(w.target, w.x + x, w.y + y, width, height, 4, 0x9FB6CE);
     fb::rounded_top_vgradient(w.target, w.x + x + 1, w.y + y + 1, width - 2, height - 2, 3,
                               top, bottom);
 }
@@ -96,11 +96,12 @@ void xp_key(const apphost::Window& w, i32 x, i32 y, i32 width, i32 height, bool 
 
 void xp_header(const apphost::Window& w, i32 x, i32 y, i32 width, i32 height,
                const char* title, const char* subtitle) {
-    fb::rounded_top_vgradient(w.target, w.x + x, w.y + y, width, height, 5, 0x1C6BD8,
-                              0x5AA0F0);
-    text_t(w, x + 10, y + 6, title, 0xFFFFFF);
+    fb::rounded_top_vgradient(w.target, w.x + x, w.y + y, width, height, 5, 0xFFFFFF,
+                              0xD9E7F6);
+    fill(w, x, y + height - 1, width, 1, 0xAFC4D8);
+    text_t(w, x + 10, y + 6, title, 0x16273A);
     if (subtitle) {
-        text_t(w, x + 10, y + 22, subtitle, 0xDCEBFF);
+        text_t(w, x + 10, y + 22, subtitle, 0x5A6B7E);
     }
 }
 
@@ -483,7 +484,7 @@ void paint_click(apphost::AppState& state, i32 x, i32 y) {
 // ------------------------------------------------------------ system info --
 void paint_sysinfo(const apphost::Window& w) {
     fill(w, 0, 0, w.width, w.height, 0xECE9D8);
-    xp_header(w, 4, 4, w.width - 8, 40, "Breeze OS XP", "C++ x86 operating system");
+    xp_header(w, 4, 4, w.width - 8, 40, "Breeze OS 7", "C++ x86 operating system");
 
     char buffer[56];
     char num[12];
@@ -538,7 +539,7 @@ void paint_sysinfo(const apphost::Window& w) {
 // -------------------------------------------------------------- computer ---
 void paint_computer(const apphost::Window& w) {
     fill(w, 0, 0, w.width, w.height, 0xECE9D8);
-    xp_header(w, 4, 4, w.width - 8, 40, "My Computer", "Breeze OS XP");
+    xp_header(w, 4, 4, w.width - 8, 40, "My Computer", "Breeze OS 7");
 
     // Explorer-style list area.
     fb::rounded_rect(w.target, w.x + 6, w.y + 48, w.width - 12, w.height - 58, 3, 0x7F9DB9);
@@ -659,7 +660,7 @@ void paint(const Window& window) {
         case AppBrowser: {
             browser::State* state = reinterpret_cast<browser::State*>(window.state->data);
             browser::paint(window.target, window.x, window.y, window.width, window.height,
-                           *state);
+                           *state, window.state->text);
             break;
         }
         default:

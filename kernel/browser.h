@@ -16,7 +16,8 @@ struct State {
 
 void init(State& state);
 void paint(const fb::DrawTarget& target, i32 x, i32 y, i32 width, i32 height,
-           State& state);
+           State& state, const char* typed);
+void navigate(State& state, const char* input);
 bool click(i32 x, i32 y, i32 width, i32 height, State& state, i32 mouse_x,
            i32 mouse_y);
 

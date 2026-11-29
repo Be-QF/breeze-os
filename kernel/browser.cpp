@@ -1,5 +1,14 @@
 #include "browser.h"
 
+#include "serial.h"
+
+extern "C" {
+extern const u8 _binary_cloud_bmp_start[];
+extern const u8 _binary_cloud_bmp_end[];
+extern const u8 _binary_breeze_bmp_start[];
+extern const u8 _binary_breeze_bmp_end[];
+}
+
 namespace {
 
 // ------------------------------------------------------------- documents ---
@@ -8,29 +17,39 @@ struct Document {
     const char* lines[16];
 };
 
-constexpr u8 kPageCount = 4;
+constexpr u8 kPageCount = 5;
 
 const Document kDocuments[kPageCount] = {
     {"breeze://home",
      {"# Breeze Browser",
       "## Welcome to the web on Breeze OS",
-      "This build can render local Breeze Markup pages.",
+      "This build renders local Breeze Markup pages, including images.",
+      "%img|cloud",
       "@breeze://about|About Breeze OS",
+      "@breeze://gallery|Image gallery",
       "@breeze://programs|Bundled programs",
       "@breeze://compat|Software compatibility",
       "! ",
-      "Click a blue link to navigate, or use Back / Home.",
-      "",
-      "Breeze Markup supports headings, bullets, rules and links.",
+      "Type a page name in the address bar and press Enter.",
       nullptr}},
     {"breeze://about",
      {"# About Breeze OS",
-      "## Version 3.5 (compatibility + browser)",
+      "## Version 4.0 (Aero desktop)",
       "Breeze OS is a hobby x86 operating system written in C++20.",
       "* VBE framebuffer, 800x600 or 1280x960",
       "* PS/2 mouse and keyboard, PIT timer",
       "* Paging, heap, RAMFS and ACPI shutdown",
-      "* XP/Luna desktop with overlapping windows",
+      "* Windows 7 Aero style desktop shell",
+      "",
+      "@breeze://home|Back to home",
+      nullptr}},
+    {"breeze://gallery",
+     {"# Image gallery",
+      "The browser can draw BMP images bundled in the kernel.",
+      "%img|cloud",
+      "The cloud emblem used by the start orb.",
+      "%img|logo",
+      "The Breeze OS boot splash logo.",
       "",
       "@breeze://home|Back to home",
       nullptr}},
@@ -80,28 +99,68 @@ const char* find_page_url(u8 page) {
     return page < kPageCount ? kDocuments[page].url : "breeze://home";
 }
 
+bool text_equals(const char* a, const char* b) {
+    while (*a && *b) {
+        if (*a != *b) {
+            return false;
+        }
+        ++a;
+        ++b;
+    }
+    return *a == '\0' && *b == '\0';
+}
+
 u8 find_page_by_url(const char* url) {
     for (u8 i = 0; i < kPageCount; ++i) {
-        const char* a = kDocuments[i].url;
-        const char* b = url;
-        bool same = true;
-        while (*a && *b) {
-            if (*a != *b) {
-                same = false;
-                break;
-            }
-            ++a;
-            ++b;
-        }
-        if (same && *a == '\0' && *b == '\0') {
+        if (text_equals(kDocuments[i].url, url)) {
             return i;
         }
     }
     return 0;
 }
 
+// Accepts "about", "breeze://about" and full URLs.
+u8 find_page_by_name(const char* name) {
+    if (name[0] == '\0') {
+        return 0;
+    }
+    const char* prefix = "breeze://";
+    const char* candidate = name;
+    bool has_prefix = true;
+    for (i32 i = 0; i < 9; ++i) {
+        if (name[i] != prefix[i]) {
+            has_prefix = false;
+            break;
+        }
+    }
+    if (has_prefix) {
+        candidate = name + 9;
+    }
+    for (u8 i = 0; i < kPageCount; ++i) {
+        const char* url = kDocuments[i].url + 9;  // skip "breeze://"
+        if (text_equals(url, candidate)) {
+            return i;
+        }
+    }
+    return 0xFF;
+}
+
 void draw_label(const fb::DrawTarget& target, i32 x, i32 y, const char* text, u32 color) {
     fb::text_transparent(target, x, y, text, color);
+}
+
+void draw_image(const fb::DrawTarget& target, i32 x, i32 y, const char* name) {
+    if (text_equals(name, "cloud")) {
+        const u32 size = static_cast<u32>(_binary_cloud_bmp_end - _binary_cloud_bmp_start);
+        fb::draw_bmp_keyed_sized(target, _binary_cloud_bmp_start, size, x, y, 132, 82,
+                                 0xFF00FF);
+        serial::write("[browser] image cloud\n");
+    } else if (text_equals(name, "logo")) {
+        const u32 size = static_cast<u32>(_binary_breeze_bmp_end - _binary_breeze_bmp_start);
+        fb::draw_bmp_keyed_sized(target, _binary_breeze_bmp_start, size, x, y, 200, 76,
+                                 0xFFFFFFFF);
+        serial::write("[browser] image logo\n");
+    }
 }
 
 // Renders (and optionally measures) one document. Returns the layout so the
@@ -123,9 +182,8 @@ LayoutResult layout_document(const fb::DrawTarget& target, i32 x, i32 y, i32 wid
         }
         if (line[0] == '#' && line[1] == ' ') {
             if (draw) {
-                const i32 title_y = cursor + 2;
-                draw_label(target, x + 2, title_y, line + 2, 0x1C3B6B);
-                draw_label(target, x + 1, title_y, line + 2, 0x1C3B6B);
+                draw_label(target, x + 2, cursor + 2, line + 2, 0x1C3B6B);
+                draw_label(target, x + 1, cursor + 2, line + 2, 0x1C3B6B);
             }
             cursor += 26;
         } else if (line[0] == '#' && line[1] == '#' && line[2] == ' ') {
@@ -144,6 +202,14 @@ LayoutResult layout_document(const fb::DrawTarget& target, i32 x, i32 y, i32 wid
                 fb::rect(target, x + 2, cursor + 6, width - 12, 1, 0xC8D4E4);
             }
             cursor += 12;
+        } else if (line[0] == '%' && line[1] == 'i' && line[2] == 'm' && line[3] == 'g') {
+            // "%img|name"
+            const char* name = line + 5;
+            const bool cloud = name[0] == 'c';
+            if (draw) {
+                draw_image(target, x + 12, cursor + 2, name);
+            }
+            cursor += cloud ? 86 : 82;
         } else if (line[0] == '@') {
             // "@url|label"
             const char* url = line + 1;
@@ -163,7 +229,6 @@ LayoutResult layout_document(const fb::DrawTarget& target, i32 x, i32 y, i32 wid
                 hit.y = cursor;
                 hit.w = label_width;
                 hit.h = kLineHeight;
-                // Resolve the destination URL by temporarily copying it.
                 char url_buffer[40];
                 i32 n = 0;
                 while (url != bar && n < 39) {
@@ -191,7 +256,6 @@ void push_history(browser::State& state, u8 page) {
         state.history_count = static_cast<u8>(state.history_pos + 1);
     }
     if (state.history_count >= 8) {
-        // Drop the oldest entry.
         for (u8 i = 1; i < 8; ++i) {
             state.history[i - 1] = state.history[i];
         }
@@ -214,27 +278,48 @@ void init(State& state) {
     state.scroll = 0;
 }
 
+void navigate(State& state, const char* input) {
+    const u8 page = find_page_by_name(input);
+    const char* url = (page == 0xFF) ? "breeze://error" : find_page_url(page);
+    serial::write("[browser] nav ");
+    serial::write(url);
+    serial::write("\n");
+    if (page == 0xFF) {
+        return;  // unknown page: keep the current document
+    }
+    if (page != state.page) {
+        push_history(state, page);
+    }
+}
+
 void paint(const fb::DrawTarget& target, i32 x, i32 y, i32 width, i32 height,
-           State& state) {
+           State& state, const char* typed) {
     // Chrome: toolbar with navigation buttons and the address bar.
-    fb::rect(target, x, y, width, height, 0xECE9D8);
-    fb::vgradient(target, x, y, width, kToolbarHeight, 0xF6F8FC, 0xE1E8F4);
-    fb::rect(target, x, y + kToolbarHeight, width, 1, 0x9AA8C0);
+    fb::rect(target, x, y, width, height, 0xF2F5F9);
+    fb::vgradient(target, x, y, width, kToolbarHeight, 0xFBFDFF, 0xE3EDF8);
+    fb::rect(target, x, y + kToolbarHeight, width, 1, 0xA8B9CB);
 
     const char* buttons[3] = {"Back", "Fwd", "Home"};
     for (i32 i = 0; i < 3; ++i) {
         const i32 bx = x + 4 + i * 46;
-        fb::rounded_rect(target, bx, y + 6, 42, 22, 4, 0x7F9DB9);
-        fb::rounded_top_vgradient(target, bx + 1, y + 7, 40, 20, 3, 0xFFFFFF, 0xDCE4F0);
-        draw_label(target, bx + 8, y + 9, buttons[i], 0x0A246A);
+        fb::rounded_rect(target, bx, y + 6, 42, 22, 4, 0x9FB6CE);
+        fb::rounded_top_vgradient(target, bx + 1, y + 7, 40, 20, 3, 0xFFFFFF, 0xE1E9F4);
+        draw_label(target, bx + 8, y + 9, buttons[i], 0x16273A);
     }
 
-    // Address bar.
+    // Address bar (shows the text being typed when it is not empty).
     const i32 bar_x = x + 4 + 3 * 46 + 4;
     const i32 bar_w = width - (bar_x - x) - 8;
-    fb::rounded_rect(target, bar_x, y + 6, bar_w, 22, 3, 0x7F9DB9);
+    fb::rounded_rect(target, bar_x, y + 6, bar_w, 22, 3, 0x9FB6CE);
     fb::rect(target, bar_x + 1, y + 7, bar_w - 2, 20, 0xFFFFFF);
-    draw_label(target, bar_x + 6, y + 9, find_page_url(state.page), 0x203040);
+    if (typed && typed[0] != '\0') {
+        draw_label(target, bar_x + 6, y + 9, typed, 0x16273A);
+        const u32 typed_width = fb::text_width(typed);
+        fb::rect(target, bar_x + 7 + static_cast<i32>(typed_width), y + 9, 1, 16,
+                 0x16273A);
+    } else {
+        draw_label(target, bar_x + 6, y + 9, find_page_url(state.page), 0x203040);
+    }
 
     // Document area.
     const i32 content_x = x + 2;
@@ -247,12 +332,14 @@ void paint(const fb::DrawTarget& target, i32 x, i32 y, i32 width, i32 height,
 
 bool click(i32 x, i32 y, i32 width, i32 height, State& state, i32 mouse_x,
            i32 mouse_y) {
-    // Toolbar buttons.
     if (mouse_y >= y + 6 && mouse_y < y + 28) {
         if (mouse_x >= x + 4 && mouse_x < x + 46) {  // Back
             if (state.history_pos > 0) {
                 --state.history_pos;
                 state.page = state.history[state.history_pos];
+                serial::write("[browser] nav ");
+                serial::write(find_page_url(state.page));
+                serial::write("\n");
             }
             return true;
         }
@@ -260,18 +347,21 @@ bool click(i32 x, i32 y, i32 width, i32 height, State& state, i32 mouse_x,
             if (state.history_pos + 1 < state.history_count) {
                 ++state.history_pos;
                 state.page = state.history[state.history_pos];
+                serial::write("[browser] nav ");
+                serial::write(find_page_url(state.page));
+                serial::write("\n");
             }
             return true;
         }
         if (mouse_x >= x + 96 && mouse_x < x + 138) {  // Home
             if (state.page != 0) {
                 push_history(state, 0);
+                serial::write("[browser] nav breeze://home\n");
             }
             return true;
         }
     }
 
-    // Links in the document.
     const i32 content_x = x + 2;
     const i32 content_y = y + kToolbarHeight + 3;
     const i32 content_w = width - 4;
@@ -283,6 +373,9 @@ bool click(i32 x, i32 y, i32 width, i32 height, State& state, i32 mouse_x,
             mouse_y < hit.y + hit.h) {
             if (hit.page != state.page) {
                 push_history(state, hit.page);
+                serial::write("[browser] nav ");
+                serial::write(find_page_url(hit.page));
+                serial::write("\n");
             }
             return true;
         }

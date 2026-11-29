@@ -1,12 +1,12 @@
-# Breeze OS 3.5
+# Breeze OS 4.0
 
-**一个用 C++ 编写的微型 x86 操作系统**（3.5：软件兼容层 + Breeze 浏览器）：自带 16 位引导扇区，不用 GRUB，`scripts/build.ps1` 一条命令编译内核并打包成可启动的 ISO 光盘镜像，可在 VSCode 里构建、运行、调试和自动化测试。
+**一个用 C++ 编写的微型 x86 操作系统**（4.0：Windows 7 Aero 桌面）：自带 16 位引导扇区，不用 GRUB，`scripts/build.ps1` 一条命令编译内核并打包成可启动的 ISO 光盘镜像，可在 VSCode 里构建、运行、调试和自动化测试。
 
 ![Breeze OS 运行截图](docs/screenshot.png)
 
 | 项目 | 说明 |
 | --- | --- |
-| 版本 | 3.5（软件兼容层 + Breeze 浏览器 + XP 桌面） |
+| 版本 | 4.0（Windows 7 Aero 桌面 + 软件兼容层 + Breeze 浏览器） |
 | 内核 | freestanding C++20，32 位保护模式，无标准库（约 300 KB，含内嵌位图） |
 | 显示 | VBE 线性帧缓冲（QEMU 800x600x32 / VMware 1280x960x32）+ 8x16 位图字体 |
 | 输入 | PS/2 键盘 + PS/2 鼠标（IRQ12）+ 软件鼠标指针 |
@@ -27,8 +27,8 @@
 
 | 文件 | 说明 |
 | --- | --- |
-| `Breeze-OS-3.5.iso` | 可启动光盘镜像（ISO 9660 + El Torito） |
-| `Breeze-OS-3.5-vmware.zip` | VMware 便携包（ISO + vmx + 中文说明） |
+| `Breeze-OS-4.0.iso` | 可启动光盘镜像（ISO 9660 + El Torito） |
+| `Breeze-OS-4.0-vmware.zip` | VMware 便携包（ISO + vmx + 中文说明） |
 | `RELEASE-NOTES.md` | 发布说明与已知限制 |
 | `README.md` | 本文档 |
 | `SHA256SUMS.txt` | 上述文件的 SHA-256 校验和 |
@@ -58,16 +58,16 @@ powershell -ExecutionPolicy Bypass -File scripts\publish.ps1
 https://github.com/<账号>/breeze-os/releases/tag/v3.0
 ```
 
-## 0. Windows XP（Luna）风格桌面
+## 0. Windows 7（Aero）风格桌面
 
-开机直接进入图形桌面；按 `Esc` 返回命令行，输入 `ui` 可再次进入。
+开机直接进入 Aero 图形桌面；按 `Esc` 返回命令行，输入 `ui` 可再次进入。
 
 | 能力 | 说明 |
 | --- | --- |
-| 桌面 | 程序化 Bliss 壁纸（蓝天 + 绿色山丘）、7 个程序图标 |
-| 任务栏 | 绿色开始按钮（四色徽标）、窗口切换按钮、通知区域实时时钟 |
-| 开始菜单 | XP 两栏布局：左程序列表 / 右常用位置，蓝色页眉页脚 |
-| 窗口 | Luna 圆角边框、渐变标题栏、最小化 / 关闭、Z 序、标题栏拖动 |
+| 桌面 | 程序化 Aero 壁纸（蓝色光带 + 绿色薄雾）、8 个程序图标 |
+| 任务栏 | 玻璃超级任务栏、圆形开始球（云朵徽标）、程序按钮、通知区域时钟 |
+| 开始菜单 | Win7 玻璃面板：左程序列表 / 右常用位置 / 搜索框 / 电源按钮 |
+| 窗口 | Aero 玻璃标题栏、圆角、外发光、最小化 / 最大化 / 关闭、Z 序、拖动 |
 | 快捷键 | `F1` 记事本、`F2` 画图、`F3` 时钟、`F4` 计算器、`F5` 系统信息、`F6` 终端 |
 | 应用 | 时钟、记事本（键盘输入）、画图（鼠标作画）、计算器、系统信息、终端、我的电脑 |
 
@@ -127,6 +127,15 @@ breeze> run demo
 ![Breeze 浏览器](docs/browser.png)
 
 ![浏览器导航](docs/browser-nav.png)
+
+浏览器还支持在地址栏用**键盘输入**页面名后回车跳转（例如输入 `gallery`），
+并能渲染内核内置的 BMP 图片（云朵徽标与启动画面）：
+
+![浏览器图片渲染](docs/browser-gallery.png)
+
+> 关于「兼容 Edge / Chrome」等大型软件，请阅读
+> [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)：Breeze 采用分层兼容策略
+> （当前为 ELF32 + int 0x80；下一步是 PE32 加载器与 kernel32 子集）。
 
 ## 1. 环境要求
 
@@ -238,7 +247,7 @@ powershell -ExecutionPolicy Bypass -File scripts\vmware.ps1 -Stop
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\package.ps1
-# -> dist\Breeze-OS-3.5-vmware.zip
+# -> dist\Breeze-OS-4.0-vmware.zip
 ```
 
 包内结构：
@@ -290,7 +299,7 @@ breeze-os/
 ├─ docs/                运行截图、VMware 快速说明
 ├─ build/               中间产物（git 忽略）
 ├─ dist/breeze.iso      最终镜像
-└─ dist/Breeze-OS-3.5-vmware.zip  VMware 便携包（packaging 脚本生成）
+└─ dist/Breeze-OS-4.0-vmware.zip  VMware 便携包（packaging 脚本生成）
 ```
 
 ## 6. 启动流程
@@ -429,6 +438,12 @@ heap::free(block);
 **改镜像大小/新增文件**：在 `tools/mkiso.py` 的 `build()` 里按 `*_lba` 变量分配扇区，并在根目录记录中登记；`verify()` 会兜底校验。
 
 ## 11. 版本记录
+
+### 4.0
+
+- 桌面升级为 **Windows 7（Aero）风格**：玻璃标题栏、圆角窗口、Aero 超级任务栏与开始球。
+- Win7 开始菜单（玻璃面板、搜索框、电源按钮）与 Aero 壁纸。
+- 应用窗口同步使用 Aero 浅色标题与控制按钮。
 
 ### 3.5
 
