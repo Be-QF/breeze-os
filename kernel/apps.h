@@ -16,6 +16,7 @@ enum AppId : u32 {
     AppSysinfo,
     AppTerminal,
     AppBrowser,
+    AppWin32,
     AppCount,
 };
 

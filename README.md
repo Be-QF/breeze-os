@@ -1,12 +1,12 @@
-# Breeze OS 6.0
+# Breeze OS 7.0
 
-**一个用 C++ 编写的微型 x86 操作系统**（6.0：PE32 + Win32 兼容层）：自带 16 位引导扇区，不用 GRUB，`scripts/build.ps1` 一条命令编译内核并打包成可启动的 ISO 光盘镜像，可在 VSCode 里构建、运行、调试和自动化测试。
+**一个用 C++ 编写的微型 x86 操作系统**（7.0：Win32 GUI 兼容层）：自带 16 位引导扇区，不用 GRUB，`scripts/build.ps1` 一条命令编译内核并打包成可启动的 ISO 光盘镜像，可在 VSCode 里构建、运行、调试和自动化测试。
 
 ![Breeze OS 运行截图](docs/screenshot.png)
 
 | 项目 | 说明 |
 | --- | --- |
-| 版本 | 6.0（三主题桌面 + 手绘图标 + ELF32/PE32 兼容层 + Breeze 浏览器） |
+| 版本 | 7.0（三主题桌面 + ELF32/PE32/Win32 GUI 兼容层 + Breeze 浏览器） |
 | 内核 | freestanding C++20，32 位保护模式，无标准库（约 300 KB，含内嵌位图） |
 | 显示 | VBE 线性帧缓冲（QEMU 800x600x32 / VMware 1280x960x32）+ 8x16 位图字体 |
 | 输入 | PS/2 键盘 + PS/2 鼠标（IRQ12）+ 软件鼠标指针 |
@@ -27,8 +27,8 @@
 
 | 文件 | 说明 |
 | --- | --- |
-| `Breeze-OS-6.0.iso` | 可启动光盘镜像（ISO 9660 + El Torito） |
-| `Breeze-OS-6.0-vmware.zip` | VMware 便携包（ISO + vmx + 中文说明） |
+| `Breeze-OS-7.0.iso` | 可启动光盘镜像（ISO 9660 + El Torito） |
+| `Breeze-OS-7.0-vmware.zip` | VMware 便携包（ISO + vmx + 中文说明） |
 | `RELEASE-NOTES.md` | 发布说明与已知限制 |
 | `README.md` | 本文档 |
 | `SHA256SUMS.txt` | 上述文件的 SHA-256 校验和 |
@@ -112,8 +112,10 @@ breeze> run demo
 
 ![兼容层运行结果](docs/compat.png)
 
-> **PE32（Windows .exe）支持**：`run winhello` 会装载真实 PE32 镜像，解析
-> kernel32 导入表并调用内核 Win32 shim（`ExitProcess`、`WriteFile`、`GetTickCount` 等）。
+> **PE32（Windows .exe）支持**：`run winhello` 装载控制台 PE32，`run winguess`
+> 装载 Win32 GUI 程序：user32/gdi32 导入被解析到内核 shim，窗口由桌面渲染。
+
+![Win32 GUI 兼容窗口](docs/win32-gui.png)
 
 示例程序源码在 `tools/programs/`（`hello.c`、`demo.c`、`fileio.c`、`winhello.c`），
 由 `scripts/build.ps1` 自动交叉编译（ELF 与 PE32）并作为资源嵌入内核。
@@ -253,7 +255,7 @@ powershell -ExecutionPolicy Bypass -File scripts\vmware.ps1 -Stop
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\package.ps1
-# -> dist\Breeze-OS-6.0-vmware.zip
+# -> dist\Breeze-OS-7.0-vmware.zip
 ```
 
 包内结构：
@@ -305,7 +307,7 @@ breeze-os/
 ├─ docs/                运行截图、VMware 快速说明
 ├─ build/               中间产物（git 忽略）
 ├─ dist/breeze.iso      最终镜像
-└─ dist/Breeze-OS-6.0-vmware.zip  VMware 便携包（packaging 脚本生成）
+└─ dist/Breeze-OS-7.0-vmware.zip  VMware 便携包（packaging 脚本生成）
 ```
 
 ## 6. 启动流程
@@ -444,6 +446,12 @@ heap::free(block);
 **改镜像大小/新增文件**：在 `tools/mkiso.py` 的 `build()` 里按 `*_lba` 变量分配扇区，并在根目录记录中登记；`verify()` 会兜底校验。
 
 ## 11. 版本记录
+
+### 7.0
+
+- user32/gdi32 子集 + Win32 GUI 窗口示例 `winguess.exe`。
+- kernel32 扩展：CreateFileA/ReadFile/CloseHandle、VirtualAlloc/VirtualFree、
+  GetVersion/GetLastError/SetLastError/LoadLibraryA/GetProcAddress 等。
 
 ### 6.0
 

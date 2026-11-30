@@ -307,6 +307,10 @@ void open_window(apphost::AppId id) {
             width = 540;
             height = 400;
             break;
+        case apphost::AppWin32:
+            width = 470;
+            height = 260;
+            break;
         default:
             break;
     }
@@ -1628,6 +1632,62 @@ bool run() {
     fb::set_compositor(false);
     gui_log("exit");
     return true;
+}
+
+
+void run_win32_window(const char* const* lines, i32 count, const char* title) {
+    if (!available()) {
+        return;
+    }
+    if (!fb::acquire_compositor()) {
+        return;
+    }
+    g_running = true;
+    g_start_menu = false;
+    g_active = 0xFFFFFFFF;
+    g_z_counter = 0;
+    g_drag_index = 0xFFFFFFFF;
+    for (u32 i = 0; i < kMaxWindows; ++i) {
+        g_windows[i].open = false;
+        g_windows[i].minimized = false;
+        g_windows[i].z = 0;
+    }
+    Window& win = g_windows[0];
+    win.open = true;
+    win.minimized = false;
+    win.maximized = false;
+    win.app = apphost::AppWin32;
+    apphost::init_state(win.app, win.state);
+    win.x = 90;
+    win.y = 70;
+    win.w = 470;
+    win.h = 260;
+    u32 length = 0;
+    for (i32 i = 0; i < count && length + 64 < sizeof(win.state.text); ++i) {
+        const char* line = lines[i];
+        for (i32 c = 0; line[c] && length + 1 < sizeof(win.state.text); ++c) {
+            win.state.text[length++] = line[c];
+        }
+        win.state.text[length++] = '\n';
+    }
+    win.state.text[length] = '\0';
+    win.state.text_length = length;
+    activate(0);
+    update_clock();
+    serial::write("[win32gui] window shown\n");
+    render();
+    u32 last_tick = 0;
+    while (g_running) {
+        handle_mouse();
+        handle_keyboard();
+        if (timer::ticks() != last_tick) {
+            last_tick = timer::ticks();
+            update_clock();
+        }
+        render();
+    }
+    fb::set_compositor(false);
+    serial::write("[win32gui] window closed\n");
 }
 
 }  // namespace desktop

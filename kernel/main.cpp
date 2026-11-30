@@ -20,7 +20,7 @@
 
 namespace {
 
-constexpr const char* kVersion = "6.0";
+constexpr const char* kVersion = "7.0";
 
 void print_header() {
     console::set_color(vga::LightCyan, vga::Black);

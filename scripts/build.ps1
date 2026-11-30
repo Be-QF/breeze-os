@@ -226,6 +226,33 @@ finally {
 }
 $objects.Add($peObject)
 
+
+# Build the Win32 GUI sample (user32 + gdi32 import tables).
+Write-Host '    prog winguess.exe'
+Invoke-Tool $toolchain.Cc @(
+    '--target=i686-pc-windows-msvc', '-ffreestanding', '-fno-stack-protector', '-c',
+    (Join-Path $Root 'tools\programs\winguess.c'),
+    '-o', (Join-Path $peDir 'winguess.obj')
+)
+Invoke-Tool $dlltool @('-m', 'i386', '-d', (Join-Path $Root 'tools\programs\user32.def'),
+    '-l', (Join-Path $peDir 'user32.lib'))
+Invoke-Tool $dlltool @('-m', 'i386', '-d', (Join-Path $Root 'tools\programs\gdi32.def'),
+    '-l', (Join-Path $peDir 'gdi32.lib'))
+Invoke-Tool $lldlink @('/entry:_start', '/subsystem:windows', '/nodefaultlib',
+    '/base:0x2100000', ('/out:' + (Join-Path $peDir 'winguess.exe')),
+    (Join-Path $peDir 'winguess.obj'), (Join-Path $peDir 'user32.lib'),
+    (Join-Path $peDir 'gdi32.lib'), (Join-Path $peDir 'kernel32.lib'))
+$winguessObject = Join-Path $peDir 'winguess_exe.o'
+Push-Location $peDir
+try {
+    Invoke-Tool $toolchain.Objcopy @('-I', 'binary', '-O', 'elf32-i386', '-B', 'i386',
+        'winguess.exe', 'winguess_exe.o')
+}
+finally {
+    Pop-Location
+}
+$objects.Add($winguessObject)
+
 Write-Step 'embedding assets'
 $logoAsset = Join-Path $Root 'assets\breeze.bmp'
 if (-not (Test-Path $logoAsset)) {

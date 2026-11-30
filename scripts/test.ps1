@@ -202,6 +202,12 @@ try {
     Wait-For $serial $serialText '[win32] Hello from a PE32 program' 8 | Out-Null
     Wait-For $serial $serialText 'exited with code 0' 8 | Out-Null
 
+    Send-Command $monitor 'run winguess'
+    Wait-For $serial $serialText '[pe] import dll user32.dll' 8 | Out-Null
+    Wait-For $serial $serialText '[win32gui] window shown' 10 | Out-Null
+    Send-Monitor $monitor 'sendkey esc'
+    Wait-For $serial $serialText '[win32gui] window closed' 8 | Out-Null
+
     Send-Command $monitor 'poweroff'
     Wait-For $serial $serialText 'Powering off' 6 | Out-Null
 
@@ -222,7 +228,7 @@ try {
     $checks = [ordered]@{
         'stage1 serial banner'  = 'Breeze: booting from CD'
         'stage1 kernel jump'    = 'Breeze: kernel loaded, entering protected mode'
-        'kernel banner'         = 'Breeze OS 6.0'
+        'kernel banner'         = 'Breeze OS 7.0'
         'gdt initialized'       = '[ ok ] GDT'
         'idt/pic initialized'   = '[ ok ] IDT + PIC'
         'pit initialized'       = '[ ok ] PIT'
@@ -257,6 +263,8 @@ try {
         'compat file io'          = '[fileio] reading it back'
         'PE32 import table'       = '[pe] import dll kernel32.dll'
         'PE32 program ran'        = '[win32] Hello from a PE32 program'
+        'Win32 GUI imports'       = '[pe] import dll user32.dll'
+        'Win32 GUI window'        = '[win32gui] window shown'
         'poweroff message'      = 'Powering off...'
     }
 

@@ -27,15 +27,15 @@ jobs:
 
       - name: Build ISO and release artifacts
         shell: powershell
-        run: ./scripts/release.ps1 -Version 6.0
+        run: ./scripts/release.ps1 -Version 7.0
 
       - name: Upload workflow artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: breeze-os-6.0
+          name: breeze-os-7.0
           path: |
-            release/Breeze-OS-6.0.iso
-            release/Breeze-OS-6.0-vmware.zip
+            release/Breeze-OS-7.0.iso
+            release/Breeze-OS-7.0-vmware.zip
             release/SHA256SUMS.txt
             release/RELEASE-NOTES.md
 
@@ -45,8 +45,8 @@ jobs:
         with:
           body_path: release/RELEASE-NOTES.md
           files: |
-            release/Breeze-OS-6.0.iso
-            release/Breeze-OS-6.0-vmware.zip
+            release/Breeze-OS-7.0.iso
+            release/Breeze-OS-7.0-vmware.zip
             release/SHA256SUMS.txt
             release/RELEASE-NOTES.md
 

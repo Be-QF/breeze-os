@@ -27,7 +27,7 @@ namespace {
 
 constexpr usize kLineLength = 128;
 constexpr u32 kHistorySize = 16;
-constexpr const char* kVersion = "6.0";
+constexpr const char* kVersion = "7.0";
 
 struct Command {
     const char* name;
@@ -49,6 +49,8 @@ extern const u8 _binary_fileio_elf_start[];
 extern const u8 _binary_fileio_elf_end[];
 extern const u8 _binary_winhello_exe_start[];
 extern const u8 _binary_winhello_exe_end[];
+extern const u8 _binary_winguess_exe_start[];
+extern const u8 _binary_winguess_exe_end[];
 }
 
 void cmd_theme(char* args) {
@@ -73,6 +75,7 @@ void cmd_progs(char*) {
     console::printf("  demo   prints an ASCII banner and timer ticks\n");
     console::printf("  fileio writes and reads a RAMFS file through syscalls\n");
     console::printf("  winhello runs a PE32 image built for Windows (kernel32 shim)\n");
+    console::printf("  winguess opens a Win32 GUI window through user32/gdi32 shims\n");
 }
 
 void cmd_run(char* args) {
@@ -102,6 +105,10 @@ void cmd_run(char* args) {
         data = _binary_winhello_exe_start;
         size = static_cast<u32>(_binary_winhello_exe_end - _binary_winhello_exe_start);
         name = "winhello";
+    } else if (str::equals(args, "winguess")) {
+        data = _binary_winguess_exe_start;
+        size = static_cast<u32>(_binary_winguess_exe_end - _binary_winguess_exe_start);
+        name = "winguess";
     } else {
         console::printf("unknown program: %s (try 'progs')\n", args);
         return;

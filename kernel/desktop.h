@@ -10,6 +10,7 @@ bool run();
 bool available();
 bool set_theme(const char* name);
 const char* theme_name();
+void run_win32_window(const char* const* lines, i32 count, const char* title);
 void debug_dump();
 
 }  // namespace desktop

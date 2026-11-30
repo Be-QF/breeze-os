@@ -12,20 +12,25 @@
 | --- | --- |
 | ELF32 静态可执行文件加载（链接地址 32 MiB） | ✅ |
 | PE32（Windows .exe）加载器：DOS/PE 头、节映射、导入表解析 | ✅ |
-| kernel32 兼容子集：ExitProcess / GetStdHandle / WriteFile / WriteConsoleA / GetTickCount / Sleep / GetCommandLineA | ✅ |
+| kernel32 子集：ExitProcess / GetStdHandle / WriteFile / WriteConsoleA / GetTickCount / Sleep / GetCommandLineA | ✅ |
+| kernel32 文件/内存：CreateFileA / ReadFile / CloseHandle / VirtualAlloc / VirtualFree / GetVersion / GetLastError | ✅ |
+| user32 子集：RegisterClassA / CreateWindowExA / ShowWindow / GetMessageA / DispatchMessageA / MessageBoxA / BeginPaint / EndPaint | ✅ |
+| gdi32 子集：TextOutA（窗口文本由内核 GDI shim 渲染） | ✅ |
+| Win32 GUI 示例程序 `winguess.exe`：真实 PE32 窗口应用 | ✅ |
 | `int 0x80` 系统调用：write / exit / clear / ticks / open / read / write / close / sleep / time / sysinfo | ✅ |
 | RAMFS 文件 I/O（open/read/write/close） | ✅ |
 | 示例程序 `hello.elf`、`demo.elf`、`fileio.elf`、`winhello.exe`，`run` / `progs` 命令 | ✅ |
 | 构建脚本自动交叉编译 ELF 与 PE32 程序并嵌入 ISO | ✅ |
 | 原生 Breeze 浏览器（本地 Markup + BMP 图片 + 地址栏键盘输入） | ✅ |
 
-## 下一阶段（v6.x）
+## 下一阶段（v7.x）
 
-1. **扩大 kernel32 子集**：文件 API（CreateFileA/ReadFile/WriteFile/CloseHandle）、
-   内存 API（VirtualAlloc/HeapAlloc）、控制台 API（SetConsoleTitleA/GetVersion）。
-2. **进程隔离**：从当前 ring0 执行升级到 ring3 + TSS + 每进程地址空间。
-3. **图形兼容层**：`user32`/`gdi32` 的窗口与绘制子集，让简单 Win32 GUI 程序运行。
-4. **程序管理器**：桌面「程序」应用浏览 ISO 内置程序并运行。
+1. **真正的消息循环**：把 Win32 窗口接到桌面输入系统（WM_PAINT / WM_KEYDOWN /
+   WM_CLOSE），并在程序运行期间持续渲染，而不是退出时显示。
+2. **更完整的 user32/gdi32**：WM_PAINT 回调、GetClientRect、FillRect、字体与颜色 API。
+3. **进程隔离**：从当前 ring0 执行升级到 ring3 + TSS + 每进程地址空间。
+4. **网络栈**：网卡驱动 + ARP/IP/TCP，才可能谈浏览器联网与 QQ 这类网络应用。
+5. **程序管理器**：桌面「程序」应用浏览 ISO 内置程序并运行。
 
 ## 关于 Chrome / Edge
 

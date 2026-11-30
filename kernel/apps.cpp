@@ -482,6 +482,34 @@ void paint_click(apphost::AppState& state, i32 x, i32 y) {
 }
 
 // ------------------------------------------------------------ system info --
+void paint_win32(const apphost::Window& w) {
+    fill(w, 0, 0, w.width, w.height, 0xFFFFFF);
+    // Light strip showing that a Win32 program owns this window.
+    fill(w, 0, 0, w.width, 24, 0xEDF1F7);
+    fill(w, 0, 24, w.width, 1, 0xC8D4E4);
+    text_t(w, 8, 4, "user32.dll / gdi32.dll compatibility shim", 0x5A6B7E);
+    if (!w.state) {
+        return;
+    }
+    const apphost::AppState& state = *w.state;
+    i32 line = 0;
+    i32 column = 0;
+    const i32 start_y = 36;
+    for (u32 i = 0; i < state.text_length && line < 12; ++i) {
+        const char c = state.text[i];
+        if (c == '\n') {
+            ++line;
+            column = 0;
+            continue;
+        }
+        if (column >= (w.width - 24) / 8) {
+            continue;
+        }
+        glyph(w, 12 + column * 8, start_y + line * 20, c, 0x16273A, 0xFFFFFF);
+        ++column;
+    }
+}
+
 void paint_sysinfo(const apphost::Window& w) {
     fill(w, 0, 0, w.width, w.height, 0xECE9D8);
     xp_header(w, 4, 4, w.width - 8, 40, "Breeze OS 7", "C++ x86 operating system");
@@ -613,6 +641,8 @@ const char* title(AppId id) {
             return "Terminal";
         case AppBrowser:
             return "Breeze Browser";
+        case AppWin32:
+            return "Win32 Application";
         default:
             return "Breeze";
     }
@@ -663,6 +693,9 @@ void paint(const Window& window) {
                            *state, window.state->text);
             break;
         }
+        case AppWin32:
+            paint_win32(window);
+            break;
         default:
             break;
     }
