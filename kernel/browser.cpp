@@ -1,5 +1,6 @@
 #include "browser.h"
 
+#include "net.h"
 #include "serial.h"
 
 extern "C" {
@@ -34,7 +35,7 @@ const Document kDocuments[kPageCount] = {
       nullptr}},
     {"breeze://about",
      {"# About Breeze OS",
-      "## Version 9.0 (network stack)",
+      "## Version 10.0 (TCP/IP + HTTP)",
       "Breeze OS is a hobby x86 operating system written in C++20.",
       "* VBE framebuffer, 800x600 or 1280x960",
       "* PS/2 mouse and keyboard, PIT timer",
@@ -270,6 +271,145 @@ void push_history(browser::State& state, u8 page) {
     state.page = page;
 }
 
+
+// ------------------------------------------------------------ remote pages --
+constexpr u8 kRemotePage = 255;
+char g_remote_url[128];
+char g_remote_text[4096];
+
+u32 remote_text_length = 0;
+
+bool starts_with(const char* text, const char* prefix) {
+    while (*prefix) {
+        if (*text++ != *prefix++) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void strip_html(const char* html, u32 length) {
+    u32 out = 0;
+    for (u32 i = 0; i < length && out + 1 < sizeof(g_remote_text); ++i) {
+        const char c = html[i];
+        if (c == '<') {
+            // Skip the tag, but keep line breaks for block tags.
+            const char* tag = html + i + 1;
+            if ((tag[0] == 'b' && tag[1] == 'r') || tag[0] == 'p' || tag[0] == '/' ||
+                tag[0] == 'h' || tag[0] == 'l' || tag[0] == 'd') {
+                g_remote_text[out++] = '\n';
+            }
+            while (i < length && html[i] != '>') {
+                ++i;
+            }
+            continue;
+        }
+        if (c == '&') {
+            if (starts_with(html + i, "&amp;")) {
+                g_remote_text[out++] = '&';
+                i += 4;
+                continue;
+            }
+            if (starts_with(html + i, "&lt;")) {
+                g_remote_text[out++] = '<';
+                i += 3;
+                continue;
+            }
+            if (starts_with(html + i, "&gt;")) {
+                g_remote_text[out++] = '>';
+                i += 3;
+                continue;
+            }
+        }
+        if (c == '\r') {
+            continue;
+        }
+        if (c == '\t') {
+            g_remote_text[out++] = ' ';
+            continue;
+        }
+        g_remote_text[out++] = c;
+    }
+    g_remote_text[out] = '\0';
+    remote_text_length = out;
+}
+
+bool load_http(const char* input, browser::State& state) {
+    // "http://host[:port]/path"
+    const char* start = input + 7;
+    char host[64];
+    u32 host_length = 0;
+    while (*start && *start != '/' && *start != ':' && host_length + 1 < sizeof(host)) {
+        host[host_length++] = *start++;
+    }
+    host[host_length] = '\0';
+    u16 port = 80;
+    if (*start == ':') {
+        ++start;
+        port = 0;
+        while (*start >= '0' && *start <= '9') {
+            port = static_cast<u16>(port * 10 + (*start - '0'));
+            ++start;
+        }
+    }
+    const char* path = (*start == '/') ? start : "/";
+
+    g_remote_url[0] = '\0';
+    u32 url_length = 0;
+    const char* prefix = "http://";
+    while (*prefix && url_length + 1 < sizeof(g_remote_url)) {
+        g_remote_url[url_length++] = *prefix++;
+    }
+    for (u32 i = 0; host[i] && url_length + 1 < sizeof(g_remote_url); ++i) {
+        g_remote_url[url_length++] = host[i];
+    }
+    if (port != 80 && url_length + 6 < sizeof(g_remote_url)) {
+        g_remote_url[url_length++] = ':';
+        char digits[6];
+        i32 count = 0;
+        u16 value = port;
+        while (value > 0 && count < 5) {
+            digits[count++] = static_cast<char>('0' + value % 10);
+            value /= 10;
+        }
+        while (count > 0) {
+            g_remote_url[url_length++] = digits[--count];
+        }
+    }
+    for (u32 i = 0; path[i] && url_length + 1 < sizeof(g_remote_url); ++i) {
+        g_remote_url[url_length++] = path[i];
+    }
+    g_remote_url[url_length] = '\0';
+
+    static char response[8192];
+    u32 length = 0;
+    if (!net::http_get(host, path, port, response, sizeof(response), &length)) {
+        const char* failure = "Could not load the page (network error).";
+        for (u32 i = 0; failure[i] && i < sizeof(g_remote_text) - 1; ++i) {
+            g_remote_text[i] = failure[i];
+            remote_text_length = i + 1;
+        }
+        g_remote_text[remote_text_length] = '\0';
+            serial::write("[browser] http failed\n");
+        state.page = kRemotePage;
+        return false;
+    }
+    u32 body = 0;
+    for (u32 i = 0; i + 3 < length; ++i) {
+        if (response[i] == '\r' && response[i + 1] == '\n' && response[i + 2] == '\r' &&
+            response[i + 3] == '\n') {
+            body = i + 4;
+            break;
+        }
+    }
+    strip_html(response + body, length - body);
+    state.page = kRemotePage;
+    serial::write("[browser] http ");
+    serial::write(g_remote_url);
+    serial::write("\n");
+    return true;
+}
+
 }  // namespace
 
 namespace browser {
@@ -283,6 +423,10 @@ void init(State& state) {
 }
 
 void navigate(State& state, const char* input) {
+    if (starts_with(input, "http://")) {
+        load_http(input, state);
+        return;
+    }
     const u8 page = find_page_by_name(input);
     const char* url = (page == 0xFF) ? "breeze://error" : find_page_url(page);
     serial::write("[browser] nav ");
@@ -322,7 +466,10 @@ void paint(const fb::DrawTarget& target, i32 x, i32 y, i32 width, i32 height,
         fb::rect(target, bar_x + 7 + static_cast<i32>(typed_width), y + 9, 1, 16,
                  0x16273A);
     } else {
-        draw_label(target, bar_x + 6, y + 9, find_page_url(state.page), 0x203040);
+        draw_label(target, bar_x + 6, y + 9,
+                   (state.page == kRemotePage && g_remote_url[0]) ? g_remote_url
+                                                                  : find_page_url(state.page),
+                   0x203040);
     }
 
     // Document area.
@@ -331,6 +478,26 @@ void paint(const fb::DrawTarget& target, i32 x, i32 y, i32 width, i32 height,
     const i32 content_w = width - 4;
     const i32 content_h = height - kToolbarHeight - 6;
     fb::rect(target, content_x, content_y, content_w, content_h, 0xFFFFFF);
+    if (state.page == kRemotePage) {
+        i32 line = 0;
+        i32 column = 0;
+        for (u32 i = 0; i < remote_text_length && line < 20; ++i) {
+            const char c = g_remote_text[i];
+            if (c == '\n' || column >= (content_w - 16) / 8) {
+                ++line;
+                column = 0;
+                if (c == '\n') {
+                    continue;
+                }
+            }
+            draw_label(target, content_x + 8 + column * 8,
+                       content_y + 6 + line * 16, " ", 0x16273A);
+            fb::glyph(target, content_x + 8 + column * 8, content_y + 6 + line * 16, c,
+                      0x16273A, 0xFFFFFF);
+            ++column;
+        }
+        return;
+    }
     layout_document(target, content_x, content_y, content_w, state.page, true);
 }
 

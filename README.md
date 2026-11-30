@@ -1,12 +1,12 @@
-# Breeze OS 9.0
+# Breeze OS 10.0
 
-**一个用 C++ 编写的微型 x86 操作系统**（9.0：网络栈）：自带 16 位引导扇区，不用 GRUB，`scripts/build.ps1` 一条命令编译内核并打包成可启动的 ISO 光盘镜像，可在 VSCode 里构建、运行、调试和自动化测试。
+**一个用 C++ 编写的微型 x86 操作系统**（10.0：TCP/IP + HTTP + 浏览器联网）：自带 16 位引导扇区，不用 GRUB，`scripts/build.ps1` 一条命令编译内核并打包成可启动的 ISO 光盘镜像，可在 VSCode 里构建、运行、调试和自动化测试。
 
 ![Breeze OS 运行截图](docs/screenshot.png)
 
 | 项目 | 说明 |
 | --- | --- |
-| 版本 | 9.0（三主题桌面 + 文件资源管理器 + ELF32/PE32/Win32 兼容 + 网络栈） |
+| 版本 | 10.0（三主题桌面 + 文件资源管理器 + ELF32/PE32/Win32 兼容 + TCP/IP/HTTP） |
 | 内核 | freestanding C++20，32 位保护模式，无标准库（约 300 KB，含内嵌位图） |
 | 显示 | VBE 线性帧缓冲（QEMU 800x600x32 / VMware 1280x960x32）+ 8x16 位图字体 |
 | 输入 | PS/2 键盘 + PS/2 鼠标（IRQ12）+ 软件鼠标指针 |
@@ -27,8 +27,8 @@
 
 | 文件 | 说明 |
 | --- | --- |
-| `Breeze-OS-9.0.iso` | 可启动光盘镜像（ISO 9660 + El Torito） |
-| `Breeze-OS-9.0-vmware.zip` | VMware 便携包（ISO + vmx + 中文说明） |
+| `Breeze-OS-10.0.iso` | 可启动光盘镜像（ISO 9660 + El Torito） |
+| `Breeze-OS-10.0-vmware.zip` | VMware 便携包（ISO + vmx + 中文说明） |
 | `RELEASE-NOTES.md` | 发布说明与已知限制 |
 | `README.md` | 本文档 |
 | `SHA256SUMS.txt` | 上述文件的 SHA-256 校验和 |
@@ -156,9 +156,13 @@ breeze> run demo
 
 内核内置 **Intel e1000** 驱动（QEMU / VMware 通用）与最小 IPv4 协议栈：
 
-- PCI 枚举 + MMIO + DMA 收发描述符环
+- PCI 枚举 + MMIO + DMA 收发描述符环（Intel e1000）
 - ARP 请求/应答与网关缓存
-- IPv4 + ICMP 回显
+- IPv4 + ICMP 回显（`ping`）
+- UDP + DNS 解析（`nslookup`）
+- TCP 客户端：三次握手、数据收发、ACK/FIN 处理
+- HTTP/1.0 GET 客户端（`http <host[:port]> [path]`），可把响应保存到 RAMFS
+- **Breeze 浏览器可直接打开 `http://` 网页**（地址栏输入 URL 回车即可）
 
 ```text
 breeze> net
@@ -173,6 +177,8 @@ PING 10.0.2.2
 ```
 
 ![网络 ping](docs/net.png)
+
+![浏览器加载真实 HTTP 页面](docs/browser-http.png)
 
 ## 1. 环境要求
 
@@ -284,7 +290,7 @@ powershell -ExecutionPolicy Bypass -File scripts\vmware.ps1 -Stop
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\package.ps1
-# -> dist\Breeze-OS-9.0-vmware.zip
+# -> dist\Breeze-OS-10.0-vmware.zip
 ```
 
 包内结构：
@@ -336,7 +342,7 @@ breeze-os/
 ├─ docs/                运行截图、VMware 快速说明
 ├─ build/               中间产物（git 忽略）
 ├─ dist/breeze.iso      最终镜像
-└─ dist/Breeze-OS-9.0-vmware.zip  VMware 便携包（packaging 脚本生成）
+└─ dist/Breeze-OS-10.0-vmware.zip  VMware 便携包（packaging 脚本生成）
 ```
 
 ## 6. 启动流程
@@ -410,6 +416,8 @@ C++ 内核 entry.S → kmain()
 | `windump` | 打印窗口管理器状态 |
 | `net` | 显示网卡 MAC / IP / 网关 |
 | `ping <ip>` | ICMP 回显测试 |
+| `nslookup <host>` | DNS 解析 |
+| `http <host[:port]> [path]` | HTTP GET，响应正文保存为 `download.txt` |
 | `clear` | 清屏 |
 | `echo <text>` | 回显参数 |
 | `ls` | 列出 RAM 文件系统中的文件 |
@@ -477,6 +485,12 @@ heap::free(block);
 **改镜像大小/新增文件**：在 `tools/mkiso.py` 的 `build()` 里按 `*_lba` 变量分配扇区，并在根目录记录中登记；`verify()` 会兜底校验。
 
 ## 11. 版本记录
+
+### 10.0
+
+- UDP + DNS 解析、TCP 客户端（握手/收发/ACK/FIN）。
+- HTTP/1.0 GET 客户端；`nslookup`、`http` 命令。
+- Breeze 浏览器支持 `http://` 地址：拉取真实页面并渲染文本（自动去标签）。
 
 ### 9.0
 

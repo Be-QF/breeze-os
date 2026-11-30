@@ -81,6 +81,7 @@ function Send-Command([System.Net.Sockets.TcpClient]$Client, [string]$Text) {
             ',' { 'comma' }
             '/' { 'slash' }
             '-' { 'minus' }
+            ':' { 'shift-semicolon' }
             '=' { 'equal' }
             default { [string]$character }
         }
@@ -110,6 +111,24 @@ if (-not (Test-Path $IsoPath)) {
 }
 
 & (Join-Path $PSScriptRoot 'stop-qemu.ps1') -Quiet
+
+# Serve a local file over HTTP so the guest can fetch it through 10.0.2.2:8000.
+$webDir = Join-Path $Root 'build\web'
+New-Item -ItemType Directory -Force -Path $webDir | Out-Null
+Set-Content -Path (Join-Path $webDir 'hello.txt') -Value 'BREEZE_HTTP_OK' -NoNewline
+$python = Get-Command python.exe -ErrorAction SilentlyContinue
+if (-not $python) {
+    $fallback = 'C:\Users\83141\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.exe'
+    if (Test-Path $fallback) { $python = [pscustomobject]@{ Source = $fallback } }
+}
+$webServer = $null
+if ($python) {
+    $webServer = Start-Process -FilePath $python.Source -ArgumentList @(
+        '-m','http.server','8000','--bind','127.0.0.1','--directory',$webDir
+    ) -PassThru -WindowStyle Hidden
+    Start-Sleep -Milliseconds 900
+    Write-Host 'host web server: http://127.0.0.1:8000 (guest: 10.0.2.2:8000)' -ForegroundColor DarkGray
+}
 
 $qemu = Find-Qemu
 $arguments = @(
@@ -174,6 +193,9 @@ try {
     Send-Monitor $monitor 'sendkey ret'
     Wait-For $serial $serialText '[browser] nav breeze://gallery' 8 | Out-Null
     Wait-For $serial $serialText '[browser] image cloud' 8 | Out-Null
+    # Fetch a real page from the host web server.
+    Send-Command $monitor 'http://10.0.2.2:8000/hello.txt'
+    Wait-For $serial $serialText '[browser] http http://10.0.2.2:8000/hello.txt' 15 | Out-Null
     Send-Monitor $monitor 'sendkey esc'
     Wait-For $serial $serialText '[gui] exit' 8 | Out-Null
     if (-not (Wait-For $serial $serialText 'breeze>' $TimeoutSeconds)) {
@@ -204,6 +226,10 @@ try {
 
     Send-Command $monitor 'ping 10.0.2.2'
     Wait-For $serial $serialText 'reply from 10.0.2.2' 10 | Out-Null
+
+    Send-Command $monitor 'http 10.0.2.2:8000 /hello.txt'
+    Wait-For $serial $serialText 'HTTP/1.0 200 OK' 15 | Out-Null
+    Wait-For $serial $serialText 'BREEZE_HTTP_OK' 8 | Out-Null
 
     Send-Command $monitor 'progs'
     Wait-For $serial $serialText 'bundled ELF32 programs' 6 | Out-Null
@@ -247,7 +273,7 @@ try {
     $checks = [ordered]@{
         'stage1 serial banner'  = 'Breeze: booting from CD'
         'stage1 kernel jump'    = 'Breeze: kernel loaded, entering protected mode'
-        'kernel banner'         = 'Breeze OS 9.0'
+        'kernel banner'         = 'Breeze OS 10.0'
         'gdt initialized'       = '[ ok ] GDT'
         'idt/pic initialized'   = '[ ok ] IDT + PIC'
         'pit initialized'       = '[ ok ] PIT'
@@ -281,6 +307,9 @@ try {
         'browser rendered image' = '[browser] image cloud'
         'network driver'         = 'Intel e1000'
         'network ping reply'     = 'reply from 10.0.2.2'
+        'browser http page'      = '[browser] http http://10.0.2.2:8000/hello.txt'
+        'network http status'    = 'HTTP/1.0 200 OK'
+        'network http body'      = 'BREEZE_HTTP_OK'
         'compat program list'    = 'bundled ELF32 programs'
         'compat program ran'     = '[hello] Hello from an ELF program'
         'compat file io'          = '[fileio] reading it back'
@@ -313,6 +342,9 @@ try {
     }
 }
 finally {
+    if ($webServer -and -not $webServer.HasExited) {
+        Stop-Process -Id $webServer.Id -ErrorAction SilentlyContinue
+    }
     if ($monitor) {
         try {
             Send-Monitor $monitor 'quit'

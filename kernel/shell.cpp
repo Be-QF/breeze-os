@@ -28,7 +28,7 @@ namespace {
 
 constexpr usize kLineLength = 128;
 constexpr u32 kHistorySize = 16;
-constexpr const char* kVersion = "9.0";
+constexpr const char* kVersion = "10.0";
 
 struct Command {
     const char* name;
@@ -138,6 +138,102 @@ void cmd_ping(char* args) {
     console::printf("ping: %u/3 replies\n", successes);
 }
 
+
+void cmd_nslookup(char* args) {
+    while (*args == ' ') {
+        ++args;
+    }
+    if (*args == '\0') {
+        console::printf("usage: nslookup <hostname>\n");
+        return;
+    }
+    if (!net::available()) {
+        console::printf("nslookup: network is not available\n");
+        return;
+    }
+    u32 address = 0;
+    if (net::dns_resolve(args, &address)) {
+        console::printf("%s resolves to ", args);
+        print_ipv4(address);
+        console::printf("\n");
+    } else {
+        console::printf("nslookup: DNS resolution failed\n");
+    }
+}
+
+void cmd_http(char* args) {
+    while (*args == ' ') {
+        ++args;
+    }
+    if (*args == '\0') {
+        console::printf("usage: http <host[:port]> [path]\n");
+        console::printf("  e.g. http 10.0.2.2:8000 /index.html\n");
+        return;
+    }
+    if (!net::available()) {
+        console::printf("http: network is not available\n");
+        return;
+    }
+    char host[64];
+    u32 host_length = 0;
+    while (*args && *args != ' ' && host_length + 1 < sizeof(host)) {
+        host[host_length++] = *args++;
+    }
+    host[host_length] = '\0';
+    while (*args == ' ') {
+        ++args;
+    }
+    const char* path = (*args != '\0') ? args : "/";
+    u16 port = 80;
+    for (u32 i = 0; i < host_length; ++i) {
+        if (host[i] == ':') {
+            port = 0;
+            for (u32 j = i + 1; host[j] >= '0' && host[j] <= '9'; ++j) {
+                port = static_cast<u16>(port * 10 + (host[j] - '0'));
+            }
+            host[i] = '\0';
+            break;
+        }
+    }
+    static char response[8192];
+    u32 length = 0;
+    if (!net::http_get(host, path, port, response, sizeof(response), &length)) {
+        console::printf("http: request failed\n");
+        return;
+    }
+    // Status line.
+    u32 offset = 0;
+    while (offset < length && response[offset] != '\r' && response[offset] != '\n') {
+        ++offset;
+    }
+    console::printf("http: ");
+    for (u32 i = 0; i < offset && i < 60; ++i) {
+        console::putc(response[i]);
+    }
+    console::printf("\n");
+    // Body after the first blank line.
+    u32 body = 0;
+    for (u32 i = 0; i + 3 < length; ++i) {
+        if (response[i] == '\r' && response[i + 1] == '\n' && response[i + 2] == '\r' &&
+            response[i + 3] == '\n') {
+            body = i + 4;
+            break;
+        }
+    }
+    u32 body_length = length - body;
+    if (body_length > 0) {
+        ramfs::write_file("download.txt", reinterpret_cast<const u8*>(response + body),
+                          body_length);
+        console::printf("http: %u bytes received, saved to download.txt\n", body_length);
+        console::printf("---- preview ----\n");
+        for (u32 i = 0; i < body_length && i < 320; ++i) {
+            console::putc(response[body + i]);
+        }
+        console::printf("\n-----------------\n");
+    }
+    console::printf("[http] body bytes=%u\n", body_length);
+}
+
 void cmd_theme(char* args) {
     while (*args == ' ') {
         ++args;
@@ -222,6 +318,8 @@ void cmd_run(char* args);
 void cmd_theme(char* args);
 void cmd_net(char* args);
 void cmd_ping(char* args);
+void cmd_nslookup(char* args);
+void cmd_http(char* args);
 void cmd_progs(char* args);
 void cmd_ui(char* args);
 void cmd_windump(char* args);
@@ -254,6 +352,8 @@ const Command kCommands[] = {
     {"theme", "switch desktop theme (win7, win10, win11)", cmd_theme},
     {"net", "network status (MAC / IP / gateway)", cmd_net},
     {"ping", "ping an IPv4 address (e.g. ping 10.0.2.2)", cmd_ping},
+    {"nslookup", "resolve a host name with DNS", cmd_nslookup},
+    {"http", "HTTP/1.0 GET (e.g. http 10.0.2.2:8000 /index.html)", cmd_http},
     {"progs", "list bundled compatible programs", cmd_progs},
     {"ui", "enter the Breeze 95 desktop", cmd_ui},
     {"windump", "dump window manager state", cmd_windump},
