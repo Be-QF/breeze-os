@@ -146,6 +146,10 @@ try {
     Wait-For $serial $serialText '[gui] menu close' 8 | Out-Null
     Send-Monitor $monitor 'sendkey f1'
     Wait-For $serial $serialText '[gui] open' 8 | Out-Null
+    # File Explorer opens with F12 (seeded RAMFS files are listed).
+    Send-Monitor $monitor 'sendkey f12'
+    Wait-For $serial $serialText '[gui] open File Explorer' 8 | Out-Null
+    Wait-For $serial $serialText '[files] init' 8 | Out-Null
     # Breeze Browser opens with F7.
     Send-Monitor $monitor 'sendkey f7'
     Wait-For $serial $serialText '[gui] open Breeze Browser' 8 | Out-Null
@@ -228,7 +232,7 @@ try {
     $checks = [ordered]@{
         'stage1 serial banner'  = 'Breeze: booting from CD'
         'stage1 kernel jump'    = 'Breeze: kernel loaded, entering protected mode'
-        'kernel banner'         = 'Breeze OS 7.0'
+        'kernel banner'         = 'Breeze OS 8.0'
         'gdt initialized'       = '[ ok ] GDT'
         'idt/pic initialized'   = '[ ok ] IDT + PIC'
         'pit initialized'       = '[ ok ] PIT'
@@ -254,6 +258,8 @@ try {
         'start menu opened'     = '[gui] menu open'
         'start menu closed'     = '[gui] menu close'
         'desktop opened app'    = '[gui] open'
+        'file explorer opened'  = '[gui] open File Explorer'
+        'file explorer listing' = '[files] init'
         'desktop exited'        = '[gui] exit'
         'browser launched'       = '[gui] open Breeze Browser'
         'browser typed address'  = '[browser] nav breeze://gallery'

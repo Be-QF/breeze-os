@@ -27,7 +27,7 @@ namespace {
 
 constexpr usize kLineLength = 128;
 constexpr u32 kHistorySize = 16;
-constexpr const char* kVersion = "7.0";
+constexpr const char* kVersion = "8.0";
 
 struct Command {
     const char* name;

@@ -133,6 +133,34 @@ const u8* read_file(const char* name, u32* length) {
     return file->data;
 }
 
+const char* name_at(u32 index) {
+    u32 seen = 0;
+    for (u32 i = 0; i < kMaxFiles; ++i) {
+        if (!g_files[i].used) {
+            continue;
+        }
+        if (seen == index) {
+            return g_files[i].name;
+        }
+        ++seen;
+    }
+    return nullptr;
+}
+
+u32 size_at(u32 index) {
+    u32 seen = 0;
+    for (u32 i = 0; i < kMaxFiles; ++i) {
+        if (!g_files[i].used) {
+            continue;
+        }
+        if (seen == index) {
+            return g_files[i].size;
+        }
+        ++seen;
+    }
+    return 0;
+}
+
 u32 file_count() {
     u32 count = 0;
     for (u32 i = 0; i < kMaxFiles; ++i) {

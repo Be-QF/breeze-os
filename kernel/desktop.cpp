@@ -113,7 +113,7 @@ constexpr i32 kMenuLeftWidth = 232;
 constexpr i32 kMenuHeader = 62;
 constexpr i32 kMenuFooter = 46;
 constexpr i32 kMenuRowHeight = 30;
-constexpr i32 kMenuRows = 8;
+constexpr i32 kMenuRows = 9;
 constexpr u32 kBackMaxWidth = 1280;
 constexpr u32 kBackMaxHeight = 1024;
 
@@ -310,6 +310,10 @@ void open_window(apphost::AppId id) {
         case apphost::AppWin32:
             width = 470;
             height = 260;
+            break;
+        case apphost::AppFiles:
+            width = 540;
+            height = 380;
             break;
         default:
             break;
@@ -581,6 +585,17 @@ void icon_browser(i32 x, i32 y) {
     icon_shadow(x, y, 32);
 }
 
+[[maybe_unused]] void icon_files(i32 x, i32 y) {
+    // Folder with a document peeking out.
+    fill_rect(x + 3, y + 6, 27, 20, 0xE8B84A);
+    fill_rect(x + 3, y + 6, 12, 4, 0xF5D67A);
+    fill_rect(x + 5, y + 9, 23, 15, 0xF5CE6A);
+    fill_rect(x + 9, y + 3, 12, 8, 0xFFFFFF);
+    frame_rect(x + 9, y + 3, 12, 8, 0xC8D2DC);
+    fill_rect(x + 12, y + 8, 15, 2, 0xE8B84A);
+    icon_shadow(x, y, 32);
+}
+
 [[maybe_unused]] void icon_settings(i32 x, i32 y) {
     // Gear wheel built from a ring and eight teeth.
     fb::rounded_rect(g_scratch.target, x + 9, y + 3, 14, 26, 7, 0x8FA0B4);
@@ -601,6 +616,7 @@ void draw_icon(i32 x, i32 y, apphost::AppId id) {
         case apphost::AppSysinfo: icon_sysinfo(x, y); break;
         case apphost::AppTerminal: icon_terminal(x, y); break;
         case apphost::AppBrowser: icon_browser(x, y); break;
+        case apphost::AppFiles: icon_files(x, y); break;
         default: break;
     }
 }
@@ -608,16 +624,16 @@ void draw_icon(i32 x, i32 y, apphost::AppId id) {
 const apphost::AppId kDesktopApps[] = {
     apphost::AppComputer, apphost::AppNotepad,    apphost::AppPaint, apphost::AppClock,
     apphost::AppCalculator, apphost::AppSysinfo, apphost::AppTerminal,
-    apphost::AppBrowser,
+    apphost::AppBrowser,    apphost::AppFiles,
 };
 const char* const kDesktopLabels[] = {
     "My Computer", "Notepad", "Paintbrush", "Clock", "Calculator", "System Info",
-    "Terminal", "Browser",
+    "Terminal", "Browser", "Files",
 };
-constexpr i32 kDesktopIconCount = 8;
+constexpr i32 kDesktopIconCount = 9;
 
 i32 desktop_icon_y(i32 index) {
-    return 10 + index * 66;
+    return 6 + index * 54;
 }
 
 // Wallpaper is rendered once into a cache and blitted each frame.
@@ -958,6 +974,7 @@ void menu_action_win11(i32 index) {
         case 5: open_window(apphost::AppSysinfo); break;
         case 6: open_window(apphost::AppTerminal); break;
         case 7: open_window(apphost::AppBrowser); break;
+        case 8: open_window(apphost::AppFiles); break;
         default: break;
     }
 }
@@ -979,19 +996,21 @@ void draw_start_menu_win11() {
     draw_text_transparent(menu.x + 72, menu.y + 23, "Search apps", 0x8A8A8A);
 
     // App grid: 4 columns x 2 rows.
-    const char* names[8] = {"Computer", "Notepad",  "Paint",    "Clock",
-                            "Calc",     "System",   "Terminal", "Browser"};
-    const apphost::AppId ids[8] = {apphost::AppComputer, apphost::AppNotepad,
+    const char* names[9] = {"Computer", "Notepad",  "Paint",    "Clock",
+                            "Calc",     "System",   "Terminal", "Browser",
+                            "Files"};
+    const apphost::AppId ids[9] = {apphost::AppComputer, apphost::AppNotepad,
                                    apphost::AppPaint,    apphost::AppClock,
                                    apphost::AppCalculator, apphost::AppSysinfo,
-                                   apphost::AppTerminal, apphost::AppBrowser};
+                                   apphost::AppTerminal, apphost::AppBrowser,
+                                   apphost::AppFiles};
     const i32 grid_x = menu.x + 22;
     const i32 grid_y = menu.y + 64;
     const i32 cell_w = 104;
     const i32 cell_h = 96;
     const i32 pointer_x = fb::pointer_x();
     const i32 pointer_y = fb::pointer_y();
-    for (i32 i = 0; i < 8; ++i) {
+    for (i32 i = 0; i < 9; ++i) {
         const i32 cx = grid_x + (i % 4) * cell_w;
         const i32 cy = grid_y + (i / 4) * cell_h;
         const bool hot = pointer_x >= cx && pointer_x < cx + cell_w - 8 &&
@@ -1052,7 +1071,7 @@ void draw_start_menu() {
     const i32 left_w = kMenuLeftWidth - 8;
     const char* left_items[kMenuRows] = {"Notepad",  "Paintbrush", "Clock", "Calculator",
                                          "System Info", "Terminal", "Breeze Browser",
-                                         "My Computer"};
+                                         "File Explorer", "My Computer"};
     const i32 pointer_x = fb::pointer_x();
     const i32 pointer_y = fb::pointer_y();
     for (i32 i = 0; i < kMenuRows; ++i) {
@@ -1176,7 +1195,8 @@ void menu_action(i32 column, i32 index) {
             case 4: open_window(apphost::AppSysinfo); break;
             case 5: open_window(apphost::AppTerminal); break;
             case 6: open_window(apphost::AppBrowser); break;
-            case 7: open_window(apphost::AppComputer); break;
+            case 7: open_window(apphost::AppFiles); break;
+            case 8: open_window(apphost::AppComputer); break;
             default: break;
         }
         return;
@@ -1215,8 +1235,11 @@ void handle_left_down(i32 mx, i32 my) {
                 const i32 grid_y = menu.y + 64;
                 const i32 col = (mx - grid_x) / 104;
                 const i32 row = (my - grid_y) / 96;
-                if (col >= 0 && col < 4 && row >= 0 && row < 2 && my >= grid_y) {
-                    menu_action_win11(row * 4 + col);
+                if (col >= 0 && col < 4 && row >= 0 && row < 3 && my >= grid_y) {
+                    const i32 index = row * 4 + col;
+                    if (index < 9) {
+                        menu_action_win11(index);
+                    }
                 }
                 return;
             }
@@ -1460,6 +1483,10 @@ void handle_keyboard() {
         }
         if (key == keyboard::KeyF7) {
             open_window(apphost::AppBrowser);
+            continue;
+        }
+        if (key == keyboard::KeyF12) {
+            open_window(apphost::AppFiles);
             continue;
         }
         if (key == keyboard::KeyF10) {

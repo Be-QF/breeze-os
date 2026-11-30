@@ -34,7 +34,7 @@ const Document kDocuments[kPageCount] = {
       nullptr}},
     {"breeze://about",
      {"# About Breeze OS",
-      "## Version 7.0 (Win32 GUI compatibility)",
+      "## Version 8.0 (File Explorer)",
       "Breeze OS is a hobby x86 operating system written in C++20.",
       "* VBE framebuffer, 800x600 or 1280x960",
       "* PS/2 mouse and keyboard, PIT timer",

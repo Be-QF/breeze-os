@@ -2,6 +2,9 @@
 
 #include "browser.h"
 
+#include "ramfs.h"
+#include "serial.h"
+
 #include "acpi.h"
 #include "fb.h"
 #include "heap.h"
@@ -510,6 +513,211 @@ void paint_win32(const apphost::Window& w) {
     }
 }
 
+// ------------------------------------------------------------ file explorer -
+void files_refresh_selection(apphost::AppState& state) {
+    const u32 count = ramfs::file_count();
+    if (count == 0) {
+        state.data[0] = 0;
+        return;
+    }
+    if (state.data[0] >= count) {
+        state.data[0] = count - 1;
+    }
+}
+
+void files_new(apphost::AppState& state) {
+    char name[24];
+    for (i32 i = 1; i < 20; ++i) {
+        if (i == 1) {
+            strcpy(name, "new.txt");
+        } else {
+            name[0] = 'n';
+            name[1] = 'e';
+            name[2] = 'w';
+            name[3] = static_cast<char>('0' + i % 10);
+            name[4] = '.';
+            name[5] = 't';
+            name[6] = 'x';
+            name[7] = 't';
+            name[8] = '\0';
+        }
+        if (!ramfs::exists(name)) {
+            ramfs::create(name);
+            serial::write("[files] new ");
+            serial::write(name);
+            serial::write("\n");
+            state.data[0] = ramfs::file_count() - 1;
+            return;
+        }
+    }
+}
+
+void files_delete(apphost::AppState& state) {
+    if (ramfs::file_count() == 0) {
+        return;
+    }
+    const char* name = ramfs::name_at(state.data[0]);
+    if (!name) {
+        return;
+    }
+    char copy[ramfs::kNameLength];
+    strcpy(copy, name);
+    if (ramfs::remove(copy)) {
+        serial::write("[files] delete ");
+        serial::write(copy);
+        serial::write("\n");
+        files_refresh_selection(state);
+    }
+}
+
+void files_open(apphost::AppState& state) {
+    const char* name = ramfs::name_at(state.data[0]);
+    if (!name) {
+        return;
+    }
+    u32 length = 0;
+    const u8* content = ramfs::read_file(name, &length);
+    if (!content) {
+        return;
+    }
+    u32 copy = length;
+    if (copy > sizeof(state.text) - 1) {
+        copy = sizeof(state.text) - 1;
+    }
+    for (u32 i = 0; i < copy; ++i) {
+        state.text[i] = static_cast<char>(content[i]);
+    }
+    state.text[copy] = '\0';
+    state.text_length = copy;
+    serial::write("[files] open ");
+    serial::write(name);
+    serial::write("\n");
+}
+
+void files_click(apphost::AppState& state, i32 x, i32 y) {
+    // Toolbar: New / Delete / Open / Refresh.
+    if (y >= 4 && y < 28) {
+        if (x >= 8 && x < 68) {
+            files_new(state);
+        } else if (x >= 72 && x < 140) {
+            files_delete(state);
+        } else if (x >= 144 && x < 204) {
+            files_open(state);
+        } else if (x >= 208 && x < 280) {
+            files_refresh_selection(state);
+        }
+        return;
+    }
+    // File rows.
+    if (x >= 140 && y >= 60) {
+        const i32 row = (y - 60) / 24;
+        if (row >= 0 && static_cast<u32>(row) < ramfs::file_count()) {
+            state.data[0] = static_cast<u32>(row);
+            if (x > 300) {
+                files_open(state);
+            }
+        }
+    }
+}
+
+void paint_files(const apphost::Window& w) {
+    fill(w, 0, 0, w.width, w.height, 0xFFFFFF);
+    // Toolbar.
+    fill(w, 0, 0, w.width, 32, 0xF3F6FA);
+    fill(w, 0, 32, w.width, 1, 0xC8D4E4);
+    const char* buttons[4] = {"New", "Delete", "Open", "Refresh"};
+    for (i32 i = 0; i < 4; ++i) {
+        const i32 bx = 8 + i * (i == 3 ? 64 : 68);
+        fb::rounded_rect(w.target, w.x + bx, w.y + 4, i == 3 ? 60 : 60, 24, 4, 0x9FB6CE);
+        fb::rounded_top_vgradient(w.target, w.x + bx + 1, w.y + 5, 58, 22, 3, 0xFFFFFF,
+                                  0xDFE7F2);
+        text_t(w, bx + 8, 8, buttons[i], 0x16273A);
+    }
+    // Address bar.
+    fb::rounded_rect(w.target, w.x + 300, w.y + 4, w.width - 308, 24, 4, 0x9FB6CE);
+    fb::rect(w.target, w.x + 301, w.y + 5, w.width - 310, 22, 0xFFFFFF);
+    text_t(w, 308, 8, "This PC  >  RAMFS", 0x203040);
+
+    // Left navigation pane.
+    fill(w, 0, 33, 136, w.height - 33, 0xF7F9FC);
+    fill(w, 136, 33, 1, w.height - 33, 0xD8E0EA);
+    text_t(w, 10, 38, "Quick access", 0x6E7B8A);
+    const char* places[4] = {"This PC", "Documents", "RAMFS", "Network"};
+    for (i32 i = 0; i < 4; ++i) {
+        const i32 py = 58 + i * 24;
+        if (i == 2) {
+            fb::rounded_rect(w.target, w.x + 4, w.y + py - 3, 128, 22, 4, 0xDCE9F8);
+        }
+        fb::rounded_rect(w.target, w.x + 10, w.y + py + 2, 12, 12, 3, 0x2E6FA8);
+        text_t(w, 28, py, places[i], 0x203040);
+    }
+
+    // Column headers.
+    text_t(w, 148, 38, "Name", 0x5A6B7E);
+    text_t(w, w.width - 80, 38, "Size", 0x5A6B7E);
+    fill(w, 140, 56, w.width - 140, 1, 0xD8E0EA);
+
+    const u32 count = ramfs::file_count();
+    const u32 max_rows = (w.height - 60 - 110) / 24;
+    for (u32 i = 0; i < count && i < max_rows; ++i) {
+        const i32 ry = 60 + static_cast<i32>(i) * 24;
+        if (i == w.state->data[0]) {
+            fill(w, 140, ry, w.width - 140, 22, 0xCCE4F7);
+        }
+        // Document icon.
+        fill(w, 148, ry + 4, 12, 15, 0xFFFFFF);
+        fb::frame(w.target, w.x + 148, w.y + ry + 4, 12, 15, 0x9FB6CE);
+        fill(w, 150, ry + 8, 8, 1, 0x8FA8C0);
+        fill(w, 150, ry + 11, 8, 1, 0x8FA8C0);
+        text_t(w, 168, ry + 3, ramfs::name_at(i), 0x203040);
+        char size[16];
+        format_int(static_cast<i32>(ramfs::size_at(i)), size, sizeof(size));
+        const u32 size_width = fb::text_width(size);
+        text_t(w, w.width - 12 - static_cast<i32>(size_width), ry + 3, size, 0x5A6B7E);
+    }
+
+    // Preview pane.
+    const i32 preview_y = w.height - 104;
+    fill(w, 140, preview_y, w.width - 140, 1, 0xD8E0EA);
+    fb::rounded_rect(w.target, w.x + 144, w.y + preview_y + 6, w.width - 152, 80, 3,
+                     0x9FB6CE);
+    fb::rect(w.target, w.x + 145, w.y + preview_y + 7, w.width - 154, 78, 0xFFFFFF);
+    if (w.state->text_length > 0) {
+        i32 line = 0;
+        i32 column = 0;
+        for (u32 i = 0; i < w.state->text_length && line < 4; ++i) {
+            const char c = w.state->text[i];
+            if (c == '\n') {
+                ++line;
+                column = 0;
+                continue;
+            }
+            if (column >= (w.width - 170) / 8) {
+                continue;
+            }
+            glyph(w, 150 + column * 8, preview_y + 10 + line * 16, c, 0x203040, 0xFFFFFF);
+            ++column;
+        }
+    } else {
+        text_t(w, 152, preview_y + 10, "Select a file and press Open to preview it.",
+               0x8A8A8A);
+    }
+
+    // Status bar.
+    fill(w, 0, w.height - 20, w.width, 20, 0xF3F6FA);
+    fill(w, 0, w.height - 20, w.width, 1, 0xC8D4E4);
+    char status[64];
+    status[0] = '\0';
+    char number[12];
+    format_int(static_cast<i32>(count), number, sizeof(number));
+    append(status, sizeof(status), number);
+    append(status, sizeof(status), " file(s)   ");
+    format_int(static_cast<i32>(ramfs::bytes_used()), number, sizeof(number));
+    append(status, sizeof(status), number);
+    append(status, sizeof(status), " bytes used");
+    text_t(w, 8, w.height - 16, status, 0x5A6B7E);
+}
+
 void paint_sysinfo(const apphost::Window& w) {
     fill(w, 0, 0, w.width, w.height, 0xECE9D8);
     xp_header(w, 4, 4, w.width - 8, 40, "Breeze OS 7", "C++ x86 operating system");
@@ -643,6 +851,8 @@ const char* title(AppId id) {
             return "Breeze Browser";
         case AppWin32:
             return "Win32 Application";
+        case AppFiles:
+            return "File Explorer";
         default:
             return "Breeze";
     }
@@ -661,6 +871,14 @@ void init_state(AppId id, AppState& state) {
     }
     if (id == AppBrowser) {
         browser::init(*reinterpret_cast<browser::State*>(state.data));
+    }
+    if (id == AppFiles) {
+        state.data[0] = 0;
+        serial::write("[files] init, ");
+        char number[12];
+        format_int(static_cast<i32>(ramfs::file_count()), number, sizeof(number));
+        serial::write(number);
+        serial::write(" file(s)\n");
     }
 }
 
@@ -696,6 +914,9 @@ void paint(const Window& window) {
         case AppWin32:
             paint_win32(window);
             break;
+        case AppFiles:
+            paint_files(window);
+            break;
         default:
             break;
     }
@@ -710,6 +931,10 @@ void click(Window& window, i32 x, i32 y, u8 button, bool down) {
         browser::State* browser_state = reinterpret_cast<browser::State*>(state.data);
         browser::click(window.x, window.y, window.width, window.height, *browser_state,
                        window.x + x, window.y + y);
+        return;
+    }
+    if (window.app == AppFiles) {
+        files_click(state, x, y);
         return;
     }
     if (window.app == AppCalculator) {

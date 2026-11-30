@@ -20,7 +20,16 @@
 
 namespace {
 
-constexpr const char* kVersion = "7.0";
+u32 length_of(const char* text) {
+    u32 n = 0;
+    while (text[n] != '\0') {
+        ++n;
+    }
+    return n;
+}
+
+
+constexpr const char* kVersion = "8.0";
 
 void print_header() {
     console::set_color(vga::LightCyan, vga::Black);
@@ -80,7 +89,34 @@ extern "C" void kmain(u32 e820_info) {
     }
 
     ramfs::init();
-    console::printf("[ ok ] ramfs: %u file slots\n", ramfs::kMaxFiles);
+    // Seed a few files so the File Explorer has something to show.
+    {
+        const char* readme =
+            "Welcome to Breeze OS!\n"
+            "\n"
+            "This drive is a RAMFS (in-memory file system).\n"
+            "Use the File Explorer (F12) to browse, preview,\n"
+            "create and delete files, or the shell commands\n"
+            "write / cat / ls / rm.\n";
+        const char* notes =
+            "todo:\n"
+            "- port more Win32 apps\n"
+            "- add TCP/IP network stack\n"
+            "- design more themes\n";
+        const char* about =
+            "Breeze OS 8.0\n"
+            "A hobby x86 operating system written in C++20.\n"
+            "Desktop themes: Win7 Aero / Win10 / Win11.\n"
+            "Compatibility: ELF32 + PE32 + Win32 shims.\n";
+        ramfs::write_file("readme.txt", reinterpret_cast<const u8*>(readme),
+                          static_cast<u32>(length_of(readme)));
+        ramfs::write_file("notes.txt", reinterpret_cast<const u8*>(notes),
+                          static_cast<u32>(length_of(notes)));
+        ramfs::write_file("about.txt", reinterpret_cast<const u8*>(about),
+                          static_cast<u32>(length_of(about)));
+    }
+    console::printf("[ ok ] ramfs: %u file slots, %u file(s) seeded\n", ramfs::kMaxFiles,
+                    ramfs::file_count());
 
     if (acpi::init()) {
         console::printf("[ ok ] acpi: shutdown table parsed\n");
