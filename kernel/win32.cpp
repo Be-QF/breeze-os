@@ -13,6 +13,8 @@ namespace {
 char g_title[40] = "Win32 Application";
 char g_lines[10][100];
 i32 g_line_count = 0;
+bool g_gui_created = false;
+bool g_gui_quit = false;
 
 void append_line(const char* text, i32 length) {
     if (g_line_count >= 10) {
@@ -68,19 +70,44 @@ extern "C" void win32_Sleep(u32 milliseconds) {
     }
 }
 
+extern "C" u32 win32_GetCurrentThreadId() {
+    return 1;
+}
+
+extern "C" u32 win32_GetCurrentProcessId() {
+    return 1;
+}
+
+extern "C" u32 win32_CreateThread(void* attributes, u32 stack_size,
+                                  u32 start_address, void* parameter, u32 flags,
+                                  u32* thread_id) {
+    (void)attributes;
+    (void)stack_size;
+    (void)parameter;
+    (void)flags;
+    if (thread_id) {
+        *thread_id = 1;
+    }
+    if (start_address) {
+        typedef u32 (*ThreadFunction)(void*);
+        ThreadFunction function = reinterpret_cast<ThreadFunction>(start_address);
+        function(parameter);
+    }
+    return 1;
+}
+
+extern "C" u32 win32_WaitForSingleObject(u32 handle, u32 milliseconds) {
+    (void)handle;
+    (void)milliseconds;
+    return 0;
+}
+
 extern "C" const char* win32_GetCommandLineA() {
     return "breeze.exe";
 }
 
 extern "C" void win32_ExitProcess(u32 code) {
-    if (g_line_count > 0) {
-        serial::write("[win32gui] showing window\n");
-        const char* lines[10];
-        for (i32 i = 0; i < g_line_count; ++i) {
-            lines[i] = g_lines[i];
-        }
-        desktop::run_win32_window(lines, g_line_count, g_title);
-    }
+    desktop::finish_win32();
     win32::exit_program(code);
 }
 
@@ -110,6 +137,8 @@ extern "C" u32 win32_CreateWindowExA(u32 ex_style, const char* class_name, const
         ++i;
     }
     g_title[i] = '\0';
+    g_gui_created = true;
+    g_gui_quit = false;
     serial::write("[win32gui] CreateWindowExA ");
     serial::write(g_title);
     serial::write("\n");
@@ -123,11 +152,32 @@ extern "C" u32 win32_ShowWindow(u32 window, i32 command) {
 }
 
 extern "C" u32 win32_GetMessageA(void* message, u32 window, u32 first, u32 last) {
-    (void)message;
     (void)window;
     (void)first;
     (void)last;
-    return 0;  // no messages: the message loop exits, the window is shown afterwards
+    if (!g_gui_created || !message || g_gui_quit) {
+        return 0;
+    }
+    const char* pointers[10];
+    for (i32 i = 0; i < g_line_count; ++i) {
+        pointers[i] = g_lines[i];
+    }
+    for (;;) {
+        const desktop::Win32Event event =
+            desktop::pump_win32(g_title, pointers, g_line_count);
+        if (event.kind == desktop::Win32EventKind::Close) {
+            u32* fields = static_cast<u32*>(message);
+            fields[1] = 0x0010;  // WM_CLOSE
+            g_gui_quit = true;
+            return 1;
+        }
+        if (event.kind == desktop::Win32EventKind::Key) {
+            u32* fields = static_cast<u32*>(message);
+            fields[1] = 0x0100;  // WM_KEYDOWN
+            fields[2] = static_cast<u32>(event.key);
+            return 1;
+        }
+    }
 }
 
 extern "C" u32 win32_TranslateMessage(const void* message) {
@@ -164,6 +214,7 @@ extern "C" u32 win32_MessageBoxA(u32 window, const char* text, const char* capti
 extern "C" u32 win32_BeginPaint(u32 window, void* paint) {
     (void)window;
     (void)paint;
+    g_line_count = 0;
     return 1;
 }
 
@@ -335,6 +386,10 @@ const Export kExports[] = {
     {"GetTickCount", reinterpret_cast<u32>(&win32_GetTickCount)},
     {"Sleep", reinterpret_cast<u32>(&win32_Sleep)},
     {"GetCommandLineA", reinterpret_cast<u32>(&win32_GetCommandLineA)},
+    {"GetCurrentThreadId", reinterpret_cast<u32>(&win32_GetCurrentThreadId)},
+    {"GetCurrentProcessId", reinterpret_cast<u32>(&win32_GetCurrentProcessId)},
+    {"CreateThread", reinterpret_cast<u32>(&win32_CreateThread)},
+    {"WaitForSingleObject", reinterpret_cast<u32>(&win32_WaitForSingleObject)},
     {"RegisterClassA", reinterpret_cast<u32>(&win32_RegisterClassA)},
     {"CreateWindowExA", reinterpret_cast<u32>(&win32_CreateWindowExA)},
     {"ShowWindow", reinterpret_cast<u32>(&win32_ShowWindow)},

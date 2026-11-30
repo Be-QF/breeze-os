@@ -133,6 +133,7 @@ struct Window {
     i32 w = 0;
     i32 h = 0;
     u32 z = 0;
+    char title[40] = {0};
     bool maximized = false;
     i32 restore_x = 0;
     i32 restore_y = 0;
@@ -271,6 +272,7 @@ void open_window(apphost::AppId id) {
     win.open = true;
     win.minimized = false;
     win.maximized = false;
+    win.title[0] = '\0';
     win.app = id;
     i32 width = 320;
     i32 height = 200;
@@ -409,6 +411,10 @@ void draw_window_buttons(const Window& win) {
     draw_close_glyph(win.x + win.w - 30, by, 26, 0xFFFFFF);
 }
 
+const char* window_title(const Window& win) {
+    return win.title[0] ? win.title : apphost::title(win.app);
+}
+
 void draw_window(Window& win, u32 index) {
     const bool active = (g_active == index);
     const u32 border = active ? g_theme.border_active : g_theme.border_inactive;
@@ -421,7 +427,7 @@ void draw_window(Window& win, u32 index) {
         fill_rect(win.x, win.y, win.w, win.h, g_theme.face);
         fill_rect(win.x, win.y, win.w, kTitleHeight,
                   active ? g_theme.title_top : g_theme.title_top_inactive);
-        draw_text_transparent(win.x + 8, win.y + 6, apphost::title(win.app),
+        draw_text_transparent(win.x + 8, win.y + 6, window_title(win),
                               active ? g_theme.title_text : g_theme.title_text_inactive);
         draw_window_buttons(win);
         const Rect client = client_rect(win);
@@ -450,7 +456,7 @@ void draw_window(Window& win, u32 index) {
                               active ? g_theme.title_bottom : g_theme.title_bottom_inactive);
     fill_rect(win.x + 2, win.y + kTitleHeight, win.w - 4, 1,
               active ? 0x9FC0E2 : 0xD8E0E8);
-    draw_text_transparent(win.x + 10, win.y + 6, apphost::title(win.app),
+    draw_text_transparent(win.x + 10, win.y + 6, window_title(win),
                           active ? g_theme.title_text : g_theme.title_text_inactive);
     draw_window_buttons(win);
 
@@ -1662,7 +1668,7 @@ bool run() {
 }
 
 
-void run_win32_window(const char* const* lines, i32 count, const char* title) {
+[[maybe_unused]] void run_win32_window(const char* const* lines, i32 count, const char* title) {
     if (!available()) {
         return;
     }
@@ -1714,6 +1720,97 @@ void run_win32_window(const char* const* lines, i32 count, const char* title) {
         render();
     }
     fb::set_compositor(false);
+    serial::write("[win32gui] window closed\n");
+}
+
+
+// ------------------------------------------------------- Win32 message pump -
+bool g_win32_active = false;
+u32 g_win32_last_render = 0;
+
+Win32Event pump_win32(const char* title, const char* const* lines, i32 count) {
+    if (!g_win32_active) {
+        if (!available() || !fb::acquire_compositor()) {
+            Win32Event none{Win32EventKind::None, 0};
+            return none;
+        }
+        g_running = true;
+        g_start_menu = false;
+        g_active = 0xFFFFFFFF;
+        g_z_counter = 0;
+        g_drag_index = 0xFFFFFFFF;
+        for (u32 i = 0; i < kMaxWindows; ++i) {
+            g_windows[i].open = false;
+            g_windows[i].minimized = false;
+            g_windows[i].z = 0;
+        }
+        Window& win = g_windows[0];
+        win.open = true;
+        win.minimized = false;
+        win.maximized = false;
+        win.app = apphost::AppWin32;
+        apphost::init_state(win.app, win.state);
+        win.x = 110;
+        win.y = 70;
+        win.w = 520;
+        win.h = 330;
+        u32 length = 0;
+        while (title[length] && length < sizeof(win.title) - 1) {
+            win.title[length] = title[length];
+            ++length;
+        }
+        win.title[length] = '\0';
+        activate(0);
+        update_clock();
+        render();
+        g_win32_active = true;
+        g_win32_last_render = timer::ticks();
+        serial::write("[win32gui] window shown\n");
+    }
+
+    Window& win = g_windows[0];
+    // Refresh the guest's painted lines.
+    u32 length = 0;
+    for (i32 i = 0; i < count && length + 64 < sizeof(win.state.text); ++i) {
+        const char* line = lines[i];
+        for (i32 c = 0; line[c] && length + 1 < sizeof(win.state.text); ++c) {
+            win.state.text[length++] = line[c];
+        }
+        win.state.text[length++] = '\n';
+    }
+    win.state.text[length] = '\0';
+    win.state.text_length = length;
+
+    if (timer::ticks() - g_win32_last_render >= 1) {
+        update_clock();
+        render();
+        g_win32_last_render = timer::ticks();
+    }
+
+    while (keyboard::has_input()) {
+        const u16 key = keyboard::read_key();
+        if (key == keyboard::KeyEscape) {
+            finish_win32();
+            Win32Event close_event{Win32EventKind::Close, 0};
+            return close_event;
+        }
+        if (key != 0) {
+            Win32Event key_event{Win32EventKind::Key, static_cast<i32>(key)};
+            serial::write("[win32gui] key\n");
+            return key_event;
+        }
+    }
+    __asm__ volatile("hlt");
+    Win32Event none{Win32EventKind::None, 0};
+    return none;
+}
+
+void finish_win32() {
+    if (!g_win32_active) {
+        return;
+    }
+    fb::set_compositor(false);
+    g_win32_active = false;
     serial::write("[win32gui] window closed\n");
 }
 

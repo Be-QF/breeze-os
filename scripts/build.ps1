@@ -304,6 +304,29 @@ finally {
 }
 $objects.Add($winguessObject)
 
+
+# Build the Win32 message-loop demo (winguess2.exe).
+Write-Host '    prog winguess2.exe'
+Invoke-Tool $toolchain.Cc @(
+    '--target=i686-pc-windows-msvc', '-ffreestanding', '-fno-stack-protector', '-c',
+    (Join-Path $Root 'tools\programs\winguess2.c'),
+    '-o', (Join-Path $peDir 'winguess2.obj')
+)
+Invoke-Tool $lldlink @('/entry:_start', '/subsystem:windows', '/nodefaultlib',
+    '/base:0x2200000', ('/out:' + (Join-Path $peDir 'winguess2.exe')),
+    (Join-Path $peDir 'winguess2.obj'), (Join-Path $peDir 'user32.lib'),
+    (Join-Path $peDir 'gdi32.lib'), (Join-Path $peDir 'kernel32.lib'))
+$winguess2Object = Join-Path $peDir 'winguess2_exe.o'
+Push-Location $peDir
+try {
+    Invoke-Tool $toolchain.Objcopy @('-I', 'binary', '-O', 'elf32-i386', '-B', 'i386',
+        'winguess2.exe', 'winguess2_exe.o')
+}
+finally {
+    Pop-Location
+}
+$objects.Add($winguess2Object)
+
 Write-Step 'embedding assets'
 $logoAsset = Join-Path $Root 'assets\breeze.bmp'
 if (-not (Test-Path $logoAsset)) {

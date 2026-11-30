@@ -28,7 +28,7 @@ namespace {
 
 constexpr usize kLineLength = 128;
 constexpr u32 kHistorySize = 16;
-constexpr const char* kVersion = "11.0";
+constexpr const char* kVersion = "12.0";
 
 struct Command {
     const char* name;
@@ -52,6 +52,8 @@ extern const u8 _binary_winhello_exe_start[];
 extern const u8 _binary_winhello_exe_end[];
 extern const u8 _binary_winguess_exe_start[];
 extern const u8 _binary_winguess_exe_end[];
+extern const u8 _binary_winguess2_exe_start[];
+extern const u8 _binary_winguess2_exe_end[];
 extern const u8 _binary_lua_elf_start[];
 extern const u8 _binary_lua_elf_end[];
 }
@@ -259,6 +261,7 @@ void cmd_progs(char*) {
     console::printf("  fileio writes and reads a RAMFS file through syscalls\n");
     console::printf("  winhello runs a PE32 image built for Windows (kernel32 shim)\n");
     console::printf("  winguess opens a Win32 GUI window through user32/gdi32 shims\n");
+    console::printf("  winguess2 runs a Win32 message loop (WM_KEYDOWN / WM_CLOSE)\n");
     console::printf("  lua runs the embedded Lua 5.4 interpreter (real third-party program)\n");
 }
 
@@ -293,6 +296,10 @@ void cmd_run(char* args) {
         data = _binary_winguess_exe_start;
         size = static_cast<u32>(_binary_winguess_exe_end - _binary_winguess_exe_start);
         name = "winguess";
+    } else if (str::equals(args, "winguess2")) {
+        data = _binary_winguess2_exe_start;
+        size = static_cast<u32>(_binary_winguess2_exe_end - _binary_winguess2_exe_start);
+        name = "winguess2";
     } else if (str::equals(args, "lua")) {
         data = _binary_lua_elf_start;
         size = static_cast<u32>(_binary_lua_elf_end - _binary_lua_elf_start);
