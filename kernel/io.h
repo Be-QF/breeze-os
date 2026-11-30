@@ -24,6 +24,16 @@ inline u16 inw(u16 port) {
     return value;
 }
 
+inline void outl(u16 port, u32 value) {
+    __asm__ volatile("outl %0, %1" : : "a"(value), "Nd"(port));
+}
+
+inline u32 inl(u16 port) {
+    u32 value;
+    __asm__ volatile("inl %1, %0" : "=a"(value) : "Nd"(port));
+    return value;
+}
+
 inline void io_wait() {
     outb(0x80, 0);
 }

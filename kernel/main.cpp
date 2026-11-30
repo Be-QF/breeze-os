@@ -10,6 +10,7 @@
 #include "keyboard.h"
 #include "memory.h"
 #include "mouse.h"
+#include "net.h"
 #include "paging.h"
 #include "pic.h"
 #include "ramfs.h"
@@ -29,7 +30,7 @@ u32 length_of(const char* text) {
 }
 
 
-constexpr const char* kVersion = "8.0";
+constexpr const char* kVersion = "9.0";
 
 void print_header() {
     console::set_color(vga::LightCyan, vga::Black);
@@ -129,8 +130,14 @@ extern "C" void kmain(u32 e820_info) {
 
     io::sti();
 
+    if (net::init()) {
+        console::printf("[ ok ] net: e1000 driver ready (10.0.2.15)\n");
+    } else {
+        console::printf("[ .. ] net: no supported network card\n");
+    }
+
     if (desktop::available()) {
-        console::printf("[ ok ] desktop: starting Breeze OS XP\n");
+        console::printf("[ ok ] desktop: starting Breeze OS 9 desktop\n");
         desktop::run();
         console::printf("[ ok ] desktop: closed, command line ready (type 'ui' to return)\n");
     }

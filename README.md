@@ -1,12 +1,12 @@
-# Breeze OS 8.0
+# Breeze OS 9.0
 
-**一个用 C++ 编写的微型 x86 操作系统**（8.0：文件资源管理器）：自带 16 位引导扇区，不用 GRUB，`scripts/build.ps1` 一条命令编译内核并打包成可启动的 ISO 光盘镜像，可在 VSCode 里构建、运行、调试和自动化测试。
+**一个用 C++ 编写的微型 x86 操作系统**（9.0：网络栈）：自带 16 位引导扇区，不用 GRUB，`scripts/build.ps1` 一条命令编译内核并打包成可启动的 ISO 光盘镜像，可在 VSCode 里构建、运行、调试和自动化测试。
 
 ![Breeze OS 运行截图](docs/screenshot.png)
 
 | 项目 | 说明 |
 | --- | --- |
-| 版本 | 8.0（三主题桌面 + 文件资源管理器 + ELF32/PE32/Win32 GUI 兼容层） |
+| 版本 | 9.0（三主题桌面 + 文件资源管理器 + ELF32/PE32/Win32 兼容 + 网络栈） |
 | 内核 | freestanding C++20，32 位保护模式，无标准库（约 300 KB，含内嵌位图） |
 | 显示 | VBE 线性帧缓冲（QEMU 800x600x32 / VMware 1280x960x32）+ 8x16 位图字体 |
 | 输入 | PS/2 键盘 + PS/2 鼠标（IRQ12）+ 软件鼠标指针 |
@@ -27,8 +27,8 @@
 
 | 文件 | 说明 |
 | --- | --- |
-| `Breeze-OS-8.0.iso` | 可启动光盘镜像（ISO 9660 + El Torito） |
-| `Breeze-OS-8.0-vmware.zip` | VMware 便携包（ISO + vmx + 中文说明） |
+| `Breeze-OS-9.0.iso` | 可启动光盘镜像（ISO 9660 + El Torito） |
+| `Breeze-OS-9.0-vmware.zip` | VMware 便携包（ISO + vmx + 中文说明） |
 | `RELEASE-NOTES.md` | 发布说明与已知限制 |
 | `README.md` | 本文档 |
 | `SHA256SUMS.txt` | 上述文件的 SHA-256 校验和 |
@@ -152,6 +152,28 @@ breeze> run demo
 > [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)：Breeze 采用分层兼容策略
 > （当前为 ELF32 + int 0x80；下一步是 PE32 加载器与 kernel32 子集）。
 
+## 0.7 网络栈
+
+内核内置 **Intel e1000** 驱动（QEMU / VMware 通用）与最小 IPv4 协议栈：
+
+- PCI 枚举 + MMIO + DMA 收发描述符环
+- ARP 请求/应答与网关缓存
+- IPv4 + ICMP 回显
+
+```text
+breeze> net
+network: Intel e1000
+  MAC     : 52:54:00:12:34:56
+  IP      : 10.0.2.15
+  gateway : 10.0.2.2
+breeze> ping 10.0.2.2
+PING 10.0.2.2
+  reply from 10.0.2.2: seq=1 time=10 ms
+  ...
+```
+
+![网络 ping](docs/net.png)
+
 ## 1. 环境要求
 
 | 组件 | 用途 | 获取方式 |
@@ -262,7 +284,7 @@ powershell -ExecutionPolicy Bypass -File scripts\vmware.ps1 -Stop
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\package.ps1
-# -> dist\Breeze-OS-8.0-vmware.zip
+# -> dist\Breeze-OS-9.0-vmware.zip
 ```
 
 包内结构：
@@ -314,7 +336,7 @@ breeze-os/
 ├─ docs/                运行截图、VMware 快速说明
 ├─ build/               中间产物（git 忽略）
 ├─ dist/breeze.iso      最终镜像
-└─ dist/Breeze-OS-8.0-vmware.zip  VMware 便携包（packaging 脚本生成）
+└─ dist/Breeze-OS-9.0-vmware.zip  VMware 便携包（packaging 脚本生成）
 ```
 
 ## 6. 启动流程
@@ -386,6 +408,8 @@ C++ 内核 entry.S → kmain()
 | `progs` | 列出内置 ELF32 程序 |
 | `run <名称>` | 运行兼容程序（hello / demo） |
 | `windump` | 打印窗口管理器状态 |
+| `net` | 显示网卡 MAC / IP / 网关 |
+| `ping <ip>` | ICMP 回显测试 |
 | `clear` | 清屏 |
 | `echo <text>` | 回显参数 |
 | `ls` | 列出 RAM 文件系统中的文件 |
@@ -453,6 +477,12 @@ heap::free(block);
 **改镜像大小/新增文件**：在 `tools/mkiso.py` 的 `build()` 里按 `*_lba` 变量分配扇区，并在根目录记录中登记；`verify()` 会兜底校验。
 
 ## 11. 版本记录
+
+### 9.0
+
+- PCI 枚举 + Intel e1000 网卡驱动（MMIO、DMA 描述符环）。
+- ARP / IPv4 / ICMP（ping）协议；`net`、`ping` 命令。
+- QEMU/VMware 启用 e1000 网卡，静态地址 10.0.2.15。
 
 ### 8.0
 

@@ -6,6 +6,7 @@
 #include "desktop.h"
 #include "elf.h"
 #include "pe.h"
+#include "net.h"
 #include "syscall.h"
 #include "fb.h"
 #include "heap.h"
@@ -27,7 +28,7 @@ namespace {
 
 constexpr usize kLineLength = 128;
 constexpr u32 kHistorySize = 16;
-constexpr const char* kVersion = "8.0";
+constexpr const char* kVersion = "9.0";
 
 struct Command {
     const char* name;
@@ -51,6 +52,90 @@ extern const u8 _binary_winhello_exe_start[];
 extern const u8 _binary_winhello_exe_end[];
 extern const u8 _binary_winguess_exe_start[];
 extern const u8 _binary_winguess_exe_end[];
+}
+
+
+u32 parse_ipv4(const char* text) {
+    u32 parts[4] = {0, 0, 0, 0};
+    i32 index = 0;
+    for (const char* p = text; *p; ++p) {
+        if (*p >= '0' && *p <= '9') {
+            parts[index] = parts[index] * 10 + static_cast<u32>(*p - '0');
+        } else if (*p == '.') {
+            ++index;
+            if (index > 3) {
+                break;
+            }
+        } else {
+            break;
+        }
+    }
+    return (parts[0] << 24) | (parts[1] << 16) | (parts[2] << 8) | parts[3];
+}
+
+void print_ipv4(u32 value) {
+    console::printf("%u.%u.%u.%u", (value >> 24) & 0xFF, (value >> 16) & 0xFF,
+                    (value >> 8) & 0xFF, value & 0xFF);
+}
+
+void cmd_net(char*) {
+    if (!net::available()) {
+        console::printf("network: no supported card (expected Intel e1000)\n");
+        return;
+    }
+    const u8* mac = net::mac();
+    console::printf("network: Intel e1000\n");
+    console::printf("  MAC     : %02x:%02x:%02x:%02x:%02x:%02x\n", mac[0], mac[1], mac[2],
+                    mac[3], mac[4], mac[5]);
+    console::printf("  IP      : ");
+    print_ipv4(net::address());
+    console::printf("\n  gateway : ");
+    print_ipv4(net::gateway());
+    console::printf("\n");
+}
+
+void cmd_ping(char* args) {
+    while (*args == ' ') {
+        ++args;
+    }
+    if (*args == '\0') {
+        console::printf("usage: ping <ipv4>  (QEMU user-net gateway is 10.0.2.2)\n");
+        return;
+    }
+    if (!net::available()) {
+        console::printf("ping: network is not available\n");
+        return;
+    }
+    const u32 destination = parse_ipv4(args);
+    // First probe warms up the ARP entry (QEMU slirp drops it).
+    {
+        u32 warmup = 0;
+        net::ping(destination, &warmup);
+    }
+    console::printf("PING ");
+    print_ipv4(destination);
+    console::printf("\n");
+    u32 successes = 0;
+    for (u32 i = 0; i < 3; ++i) {
+        // Give the NIC a moment between probes (QEMU slirp is slow to answer).
+        {
+            const u32 quiet_until = timer::ticks() + 100;
+            while (timer::ticks() < quiet_until) {
+                net::poll();
+                __asm__ volatile("hlt");
+            }
+        }
+        u32 rtt = 0;
+        if (net::ping(destination, &rtt)) {
+            console::printf("  reply from ");
+            print_ipv4(destination);
+            console::printf(": seq=%u time=%u ms\n", i + 1, rtt);
+            ++successes;
+        } else {
+            console::printf("  request timeout (seq=%u)\n", i + 1);
+        }
+    }
+    console::printf("ping: %u/3 replies\n", successes);
 }
 
 void cmd_theme(char* args) {
@@ -135,6 +220,8 @@ void cmd_run(char* args) {
 void cmd_mode(char* args);
 void cmd_run(char* args);
 void cmd_theme(char* args);
+void cmd_net(char* args);
+void cmd_ping(char* args);
 void cmd_progs(char* args);
 void cmd_ui(char* args);
 void cmd_windump(char* args);
@@ -165,6 +252,8 @@ const Command kCommands[] = {
     {"mode", "framebuffer and pointer status", cmd_mode},
     {"run", "run a compatible ELF32 program (hello, demo, fileio)", cmd_run},
     {"theme", "switch desktop theme (win7, win10, win11)", cmd_theme},
+    {"net", "network status (MAC / IP / gateway)", cmd_net},
+    {"ping", "ping an IPv4 address (e.g. ping 10.0.2.2)", cmd_ping},
     {"progs", "list bundled compatible programs", cmd_progs},
     {"ui", "enter the Breeze 95 desktop", cmd_ui},
     {"windump", "dump window manager state", cmd_windump},

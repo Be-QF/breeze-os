@@ -75,7 +75,15 @@ function Send-Monitor([System.Net.Sockets.TcpClient]$Client, [string]$Command) {
 
 function Send-Command([System.Net.Sockets.TcpClient]$Client, [string]$Text) {
     foreach ($character in $Text.ToCharArray()) {
-        $name = if ($character -eq ' ') { 'spc' } else { [string]$character }
+        $name = switch ($character) {
+            ' ' { 'spc' }
+            '.' { 'dot' }
+            ',' { 'comma' }
+            '/' { 'slash' }
+            '-' { 'minus' }
+            '=' { 'equal' }
+            default { [string]$character }
+        }
         Send-Monitor $Client "sendkey $name"
         Start-Sleep -Milliseconds 95
     }
@@ -110,6 +118,7 @@ $arguments = @(
     '-boot', 'd',
     '-display', 'none',
     '-no-reboot',
+    '-netdev', 'user,id=n0', '-device', 'e1000,netdev=n0',
     '-rtc', 'base=utc',
     '-serial', "tcp:127.0.0.1:$SerialPort,server",
     '-monitor', "tcp:127.0.0.1:$MonitorPort,server"
@@ -190,6 +199,12 @@ try {
     Send-Command $monitor 'mode'
     Wait-For $serial $serialText 'framebuffer' 6 | Out-Null
 
+    Send-Command $monitor 'net'
+    Wait-For $serial $serialText 'Intel e1000' 6 | Out-Null
+
+    Send-Command $monitor 'ping 10.0.2.2'
+    Wait-For $serial $serialText 'reply from 10.0.2.2' 10 | Out-Null
+
     Send-Command $monitor 'progs'
     Wait-For $serial $serialText 'bundled ELF32 programs' 6 | Out-Null
 
@@ -232,7 +247,7 @@ try {
     $checks = [ordered]@{
         'stage1 serial banner'  = 'Breeze: booting from CD'
         'stage1 kernel jump'    = 'Breeze: kernel loaded, entering protected mode'
-        'kernel banner'         = 'Breeze OS 8.0'
+        'kernel banner'         = 'Breeze OS 9.0'
         'gdt initialized'       = '[ ok ] GDT'
         'idt/pic initialized'   = '[ ok ] IDT + PIC'
         'pit initialized'       = '[ ok ] PIT'
@@ -264,6 +279,8 @@ try {
         'browser launched'       = '[gui] open Breeze Browser'
         'browser typed address'  = '[browser] nav breeze://gallery'
         'browser rendered image' = '[browser] image cloud'
+        'network driver'         = 'Intel e1000'
+        'network ping reply'     = 'reply from 10.0.2.2'
         'compat program list'    = 'bundled ELF32 programs'
         'compat program ran'     = '[hello] Hello from an ELF program'
         'compat file io'          = '[fileio] reading it back'
