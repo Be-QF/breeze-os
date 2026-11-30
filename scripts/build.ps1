@@ -168,6 +168,57 @@ Write-Host '    asm  boot.asm'
 Invoke-Tool $toolchain.Cc (@('--target=i686-unknown-elf', '-x', 'assembler', '-c', (Join-Path $ArchDir 'boot.asm'), '-o', $bootObject))
 
 
+
+# Build the embedded Lua 5.4 interpreter (real third-party program).
+Write-Step 'building Lua 5.4 (compatible program)'
+$luaDir = Join-Path $BuildDir 'luaport'
+New-Item -ItemType Directory -Force -Path $luaDir | Out-Null
+$luaInclude = Join-Path $Root 'tools\luaport\include'
+$luaSource = Join-Path $Root 'tools\luaport\lua-src'
+$luaFlags = @(
+    '--target=i686-unknown-elf', '-ffreestanding', '-nostdlib', '-fno-builtin',
+    '-fno-stack-protector', '-fno-asynchronous-unwind-tables', '-mno-sse', '-mno-sse2',
+    '-mno-mmx', '-mfpmath=387', '-O1', '-I', $luaInclude, '-I', $luaSource
+)
+$luaSources = @(
+    'lapi','lcode','lctype','ldebug','ldo','ldump','lfunc','lgc','llex','lmem',
+    'lobject','lopcodes','lparser','lstate','lstring','ltable','ltm','lundump','lvm',
+    'lzio','lauxlib','lbaselib','lcorolib','lmathlib','lstrlib','ltablib','lutf8lib'
+)
+$luaObjects = New-Object System.Collections.Generic.List[string]
+foreach ($unit in $luaSources) {
+    $object = Join-Path $luaDir ($unit + '.o')
+    Invoke-Tool $toolchain.Cc ($luaFlags + @('-c', (Join-Path $luaSource ($unit + '.c')), '-o', $object))
+    $luaObjects.Add($object)
+}
+foreach ($unit in @('lua_main.c', 'libc.c')) {
+    $name = [System.IO.Path]::GetFileNameWithoutExtension($unit)
+    $object = Join-Path $luaDir ($name + '.o')
+    Invoke-Tool $toolchain.Cc ($luaFlags + @('-c', (Join-Path $Root ('tools\luaport\' + $unit)), '-o', $object))
+    $luaObjects.Add($object)
+}
+$setjmpObject = Join-Path $luaDir 'setjmp.o'
+Invoke-Tool $toolchain.Cc @('--target=i686-unknown-elf', '-c',
+    (Join-Path $Root 'tools\luaport\setjmp.S'), '-o', $setjmpObject)
+$luaObjects.Add($setjmpObject)
+
+$luaElf = Join-Path $luaDir 'lua.elf'
+Invoke-Tool $toolchain.Lld (@(
+    '-m', 'elf_i386', '-e', '_start',
+    '-T', (Join-Path $Root 'tools\programs\program.ld'),
+    '-o', $luaElf
+) + $luaObjects.ToArray())
+$luaObject = Join-Path $luaDir 'lua_elf.o'
+Push-Location $luaDir
+try {
+    Invoke-Tool $toolchain.Objcopy @('-I', 'binary', '-O', 'elf32-i386', '-B', 'i386',
+        'lua.elf', 'lua_elf.o')
+}
+finally {
+    Pop-Location
+}
+$objects.Add($luaObject)
+
 Write-Step 'building compatible programs'
 $programDir = Join-Path $BuildDir 'programs'
 New-Item -ItemType Directory -Force -Path $programDir | Out-Null

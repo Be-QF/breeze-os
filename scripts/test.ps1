@@ -242,6 +242,11 @@ try {
     Wait-For $serial $serialText '[fileio] reading it back' 8 | Out-Null
     Wait-For $serial $serialText 'exited with code 0' 8 | Out-Null
 
+    Send-Command $monitor 'run lua'
+    Wait-For $serial $serialText 'Hello from Lua 5.4 on Breeze OS!' 10 | Out-Null
+    Wait-For $serial $serialText 'Breeze + Lua = ready' 10 | Out-Null
+    Wait-For $serial $serialText 'exited with code 0' 8 | Out-Null
+
     Send-Command $monitor 'run winhello'
     Wait-For $serial $serialText '[pe] import dll kernel32.dll' 8 | Out-Null
     Wait-For $serial $serialText '[win32] Hello from a PE32 program' 8 | Out-Null
@@ -273,7 +278,7 @@ try {
     $checks = [ordered]@{
         'stage1 serial banner'  = 'Breeze: booting from CD'
         'stage1 kernel jump'    = 'Breeze: kernel loaded, entering protected mode'
-        'kernel banner'         = 'Breeze OS 10.0'
+        'kernel banner'         = 'Breeze OS 11.0'
         'gdt initialized'       = '[ ok ] GDT'
         'idt/pic initialized'   = '[ ok ] IDT + PIC'
         'pit initialized'       = '[ ok ] PIT'
@@ -313,6 +318,8 @@ try {
         'compat program list'    = 'bundled ELF32 programs'
         'compat program ran'     = '[hello] Hello from an ELF program'
         'compat file io'          = '[fileio] reading it back'
+        'Lua interpreter runs'    = 'Hello from Lua 5.4 on Breeze OS!'
+        'Lua completed'           = 'Breeze + Lua = ready'
         'PE32 import table'       = '[pe] import dll kernel32.dll'
         'PE32 program ran'        = '[win32] Hello from a PE32 program'
         'Win32 GUI imports'       = '[pe] import dll user32.dll'

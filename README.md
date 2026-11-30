@@ -1,12 +1,12 @@
-# Breeze OS 10.0
+# Breeze OS 11.0
 
-**一个用 C++ 编写的微型 x86 操作系统**（10.0：TCP/IP + HTTP + 浏览器联网）：自带 16 位引导扇区，不用 GRUB，`scripts/build.ps1` 一条命令编译内核并打包成可启动的 ISO 光盘镜像，可在 VSCode 里构建、运行、调试和自动化测试。
+**一个用 C++ 编写的微型 x86 操作系统**（11.0：嵌入式 Lua 5.4）：自带 16 位引导扇区，不用 GRUB，`scripts/build.ps1` 一条命令编译内核并打包成可启动的 ISO 光盘镜像，可在 VSCode 里构建、运行、调试和自动化测试。
 
 ![Breeze OS 运行截图](docs/screenshot.png)
 
 | 项目 | 说明 |
 | --- | --- |
-| 版本 | 10.0（三主题桌面 + 文件资源管理器 + ELF32/PE32/Win32 兼容 + TCP/IP/HTTP） |
+| 版本 | 11.0（三主题桌面 + 文件管理器 + Win32/PE32 + 网络 + 嵌入式 Lua 5.4） |
 | 内核 | freestanding C++20，32 位保护模式，无标准库（约 300 KB，含内嵌位图） |
 | 显示 | VBE 线性帧缓冲（QEMU 800x600x32 / VMware 1280x960x32）+ 8x16 位图字体 |
 | 输入 | PS/2 键盘 + PS/2 鼠标（IRQ12）+ 软件鼠标指针 |
@@ -27,8 +27,8 @@
 
 | 文件 | 说明 |
 | --- | --- |
-| `Breeze-OS-10.0.iso` | 可启动光盘镜像（ISO 9660 + El Torito） |
-| `Breeze-OS-10.0-vmware.zip` | VMware 便携包（ISO + vmx + 中文说明） |
+| `Breeze-OS-11.0.iso` | 可启动光盘镜像（ISO 9660 + El Torito） |
+| `Breeze-OS-11.0-vmware.zip` | VMware 便携包（ISO + vmx + 中文说明） |
 | `RELEASE-NOTES.md` | 发布说明与已知限制 |
 | `README.md` | 本文档 |
 | `SHA256SUMS.txt` | 上述文件的 SHA-256 校验和 |
@@ -180,6 +180,28 @@ PING 10.0.2.2
 
 ![浏览器加载真实 HTTP 页面](docs/browser-http.png)
 
+## 0.8 嵌入式 Lua 5.4
+
+内核内置完整 **Lua 5.4.6** 解释器（官方源码编译为兼容 ELF32 程序），
+配套一个自研 mini libc（malloc、printf、math、setjmp/longjmp、time 等）。
+
+```text
+breeze> run lua
+Hello from Lua 5.4 on Breeze OS!
+sum = 31
+sorted = 1,1,2,3,4,5,6,9
+pi = 3.1415926535898
+sqrt(2) = 1.4142135623731
+2^10 = 1024.0
+count 1
+count 2
+count 3
+pcall ok = false, err = ...:12: caught an error
+Breeze + Lua = ready
+```
+
+![Lua 5.4 在 Breeze 上运行](docs/lua.png)
+
 ## 1. 环境要求
 
 | 组件 | 用途 | 获取方式 |
@@ -290,7 +312,7 @@ powershell -ExecutionPolicy Bypass -File scripts\vmware.ps1 -Stop
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\package.ps1
-# -> dist\Breeze-OS-10.0-vmware.zip
+# -> dist\Breeze-OS-11.0-vmware.zip
 ```
 
 包内结构：
@@ -342,7 +364,7 @@ breeze-os/
 ├─ docs/                运行截图、VMware 快速说明
 ├─ build/               中间产物（git 忽略）
 ├─ dist/breeze.iso      最终镜像
-└─ dist/Breeze-OS-10.0-vmware.zip  VMware 便携包（packaging 脚本生成）
+└─ dist/Breeze-OS-11.0-vmware.zip  VMware 便携包（packaging 脚本生成）
 ```
 
 ## 6. 启动流程
@@ -412,7 +434,7 @@ C++ 内核 entry.S → kmain()
 | `mode` | 显示分辨率 / pitch / 帧缓冲地址 / 光标坐标 |
 | `ui` | 进入图形桌面 |
 | `progs` | 列出内置 ELF32 程序 |
-| `run <名称>` | 运行兼容程序（hello / demo） |
+| `run <名称>` | 运行兼容程序（hello / demo / fileio / winhello / winguess / lua） |
 | `windump` | 打印窗口管理器状态 |
 | `net` | 显示网卡 MAC / IP / 网关 |
 | `ping <ip>` | ICMP 回显测试 |
@@ -485,6 +507,11 @@ heap::free(block);
 **改镜像大小/新增文件**：在 `tools/mkiso.py` 的 `build()` 里按 `*_lba` 变量分配扇区，并在根目录记录中登记；`verify()` 会兜底校验。
 
 ## 11. 版本记录
+
+### 11.0
+
+- 移植真实第三方程序 **Lua 5.4.6**（官方源码）到 Breeze，`run lua` 启动。
+- 自研迷你 libc：堆、字符串、printf（含浮点）、strtod、数学库、setjmp/longjmp、时间。
 
 ### 10.0
 

@@ -30,7 +30,7 @@ u32 length_of(const char* text) {
 }
 
 
-constexpr const char* kVersion = "10.0";
+constexpr const char* kVersion = "11.0";
 
 void print_header() {
     console::set_color(vga::LightCyan, vga::Black);
